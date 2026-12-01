@@ -197,15 +197,6 @@ test('details are stored with the entry; follow-ups are added on top, newest ans
   assert.equal(m.followups, 3);
 });
 
-test('the student\'s own Operations list: the newest home event counts, null is the standard list', () => {
-  const home = (ts, items) => ({ id: `h-${ts}`, type: 'home', ts, items });
-  assert.equal(core.homeChoice([]), null, 'nothing chosen: the standard list');
-  assert.deepEqual(core.homeChoice([home('2026-12-01T10:00:00Z', ['lipoma']), home('2026-12-02T10:00:00Z', ['h_hernia', 'lipoma'])]), ['h_hernia', 'lipoma']);
-  assert.deepEqual(core.homeChoice([home('2026-12-02T10:00:00Z', ['dressing']), home('2026-12-01T10:00:00Z', ['lipoma'])]), ['dressing'], 'by time, not by order');
-  assert.equal(core.homeChoice([home('2026-12-01T10:00:00Z', ['lipoma']), home('2026-12-03T10:00:00Z', null)]), null, 'reset');
-  assert.deepEqual(core.derive([home('2026-12-01T10:00:00Z', ['lipoma'])]), [], 'not a case');
-});
-
 test('the procedure list: ids are valid and unique, every group and Log-tab button exists, roles are worded per procedure', async () => {
   const cfg = await import('../config.js');
   const ids = cfg.ALL_PROCEDURES.map((p) => p.id);
@@ -214,7 +205,7 @@ test('the procedure list: ids are valid and unique, every group and Log-tab butt
   const groups = new Set(cfg.PROCEDURE_GROUPS.map((g) => g.id));
   for (const p of cfg.PROCEDURES) assert.ok(p.group ? groups.has(p.group) : p.delivery, `${p.id} is an operation in a known group, or a delivery`);
   for (const g of groups) assert.ok(cfg.PROCEDURES.some((p) => p.group === g && p.id === `other_${g}`), `the group ${g} has an "Other"`);
-  for (const id of [...cfg.expandHeadings(cfg.HOME_DEFAULT), ...cfg.LOG_DELIVERIES]) {
+  for (const id of [...cfg.expandHeadings(cfg.LOG_OPERATIONS), ...cfg.LOG_DELIVERIES]) {
     assert.ok(cfg.PROCEDURES.some((p) => p.id === id), `${id} is offered`);
   }
   // the headings: ids that are never a procedure id, kinds that are offered operations, each kind under one heading
@@ -226,14 +217,8 @@ test('the procedure list: ids are valid and unique, every group and Log-tab butt
     assert.ok(groups.has(x.group));
     for (const id of x.ids) assert.equal(cfg.PROCEDURES.find((p) => p.id === id)?.group, x.group, `${id} is an offered operation in the heading's group`);
   }
-  assert.deepEqual(cfg.HOME_DEFAULT.map((id) => (cfg.findHeading(id) || cfg.findProcedure(id)).name),
-    ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele'], 'the standard list from CapaCare');
-  // the student's own list: what can no longer be on it is left out, each once; null is the standard list
-  assert.deepEqual(cfg.homeList(null), cfg.HOME_DEFAULT);
-  assert.deepEqual(cfg.homeList(['lipoma', 'h_hernia', 'laparotomy', 'cs', 'normal_delivery', 'nonsense', 'lipoma']), ['lipoma', 'h_hernia'],
-    'not a retired procedure, not a delivery (always under Deliveries), not an unknown id');
-  assert.deepEqual(cfg.homeList([]), [], 'an empty list stays empty');
-  assert.ok(cfg.canBeHome('ing_hernia') && cfg.canBeHome('h_amputation') && !cfg.canBeHome('cs') && !cfg.canBeHome('breech_extraction'));
+  assert.deepEqual(cfg.LOG_OPERATIONS.map((id) => (cfg.findHeading(id) || cfg.findProcedure(id)).name),
+    ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele'], 'CapaCare\'s list');
   // renamed in 0.19 (the ids stay), and the plain laparotomy retired: old cases keep a name
   assert.equal(cfg.procName('appendectomy'), 'Appendicectomy');
   assert.equal(cfg.procName('cystectomy'), 'Removal of ovarian cyst');
@@ -243,7 +228,7 @@ test('the procedure list: ids are valid and unique, every group and Log-tab butt
   // a target can be set for every procedure that is offered, each once, those on the New case tab first
   assert.deepEqual(cfg.TARGET_PROCEDURES.map((p) => p.id).sort(), cfg.PROCEDURES.map((p) => p.id).sort());
   assert.deepEqual(cfg.TARGET_PROCEDURES.slice(0, cfg.PROCEDURES_TOP.length), cfg.PROCEDURES_TOP);
-  for (const id of cfg.expandHeadings(cfg.HOME_DEFAULT)) assert.ok(cfg.findProcedure(id).group, `${id} is an operation`);
+  for (const id of cfg.expandHeadings(cfg.LOG_OPERATIONS)) assert.ok(cfg.findProcedure(id).group && !cfg.findProcedure(id).delivery, `${id} is an operation`);
   for (const id of cfg.LOG_DELIVERIES) assert.ok(cfg.findProcedure(id).delivery, `${id} is a delivery`);
   assert.ok(cfg.LOG_DELIVERIES.includes('breech_extraction') && cfg.findProcedure('breech_extraction').group, 'a breech extraction is a delivery and an operation');
   // The ids of the first list are kept, so entries made before still show a name.

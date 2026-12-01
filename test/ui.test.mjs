@@ -163,15 +163,18 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.deepEqual($$('.card.headed > .card-head').map((x) => x.textContent), ['Operations', 'Deliveries'], 'each heading inside its card');
   const [ops, dels] = $$('.proc-list');
   const opNames = () => $$('.proc-name', $$('.proc-list')[0]).map((x) => x.textContent);
-  assert.deepEqual(opNames(), ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele'], 'the standard list, until the student changes it');
+  assert.deepEqual(opNames(), ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele'], 'CapaCare\'s list, the same for every student');
   assert.deepEqual($$('.proc-name', dels).map((x) => x.textContent), ['Normal delivery', 'Caesarean section', 'Vacuum delivery', 'Forceps delivery', 'Breech extraction', 'Destructive delivery (craniotomy)']);
   assert.equal($$('.proc').filter((x) => x.textContent.includes('Caesarean section')).length, 1, 'a caesarean is listed once, under Deliveries');
   assert.ok($$('.proc-count').every((x) => /(^|· )0 cases$/.test(x.textContent)), 'every row says how many cases, also none');
-  assert.equal(procRow('Hernia').querySelector('.proc-count').textContent, '4 kinds · 0 cases', 'a heading says how many kinds it has');
+  assert.equal(procRow('Hernia').querySelector('.proc-count').textContent, '0 cases', 'a heading counts the cases of all its kinds');
+  assert.equal(procRow('Hernia').querySelector('.proc-side > .proc-kinds + .proc-open').previousElementSibling.textContent, '4 options', 'how many kinds ("options"), on the right next to the arrow');
   assert.ok(procRow('Hernia').querySelector('.proc-open') && !procRow('Hernia').querySelector('.proc-add'), 'an arrow: it opens something, it does not log');
   // a heading opens its kinds; a kind opens the new case on top of it: Cancel goes back to the kinds, Save closes all
   await click(procRow('Laparotomy'), 50);
   assert.equal($('.sheet h3').textContent, 'Laparotomy');
+  assert.ok($('.sheet.kinds:not(.on-bg) > .sheet-body > .card.headed > .card-head + .proc-list'), 'like a part of New case: the card is the whole pop-up, its heading at the top and the rows under it');
+  assert.ok(byText('.sheet > .sheet-foot .btn', 'Close'), 'Close in the bar at the bottom, like the case pop-up');
   assert.deepEqual($$('.sheet .proc-name').map((x) => x.textContent),
     ['Laparotomy – gastric perforation', 'Laparotomy – typhoid perforation', 'Laparotomy – reversal of stoma', 'Laparotomy – strangulated hernia', 'Laparotomy – other']);
   await click(procRow('Laparotomy – other', $('.sheet')), 100);
@@ -180,16 +183,18 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.equal($('.sheet h3').textContent, 'Laparotomy', 'back on the kinds');
   await click(byText('.sheet .btn', 'Close'));
   assert.equal($('#overlay.open'), null);
-  assert.equal($('.log-more').nextElementSibling, ops.closest('.card.headed'), 'the button for every other operation is at the top, right above the operations');
+  assert.equal($('.log-more').previousElementSibling, dels.closest('.card.headed'), 'the button for every other operation is at the bottom, under the deliveries');
   assert.equal($('.log-more').textContent, 'Not in the list? Click here to find another operation');
-  assert.equal($('.log-more'), $('.main section').firstElementChild);
+  assert.equal($('.log-more'), $('.main section').lastElementChild);
 
   // ---- "Not in the list? Find another operation" lists every operation by group
   await click($('.log-more'));
   assert.match($('.sheet h3').textContent, /All operations/);
+  assert.equal($('.sheet h3').textContent, 'All operations');
   assert.deepEqual($$('.sheet .plist-group').map((x) => x.textContent), ['Gynaecology and obstetrics', 'Neurosurgery', 'Orthopaedics', 'Soft tissue']);
   assert.ok(byText('.sheet .row-btn', 'Caesarean section'), 'a caesarean is an operation too');
   assert.equal(byText('.sheet .row-btn', 'Normal delivery'), undefined, 'a normal delivery is not an operation');
+  assert.equal($('.sheet .home-btn'), null, 'nothing to add to or take off New case: the lists there are the same for everyone');
   const search = $('.sheet .search');
   search.value = 'ortho';
   search.dispatchEvent(new window.Event('input'));
@@ -199,10 +204,10 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   search.dispatchEvent(new window.Event('input'));
   assert.deepEqual($$('.sheet .plist-group').map((x) => x.textContent), ['Soft tissue']);
   // the heading Hernia with all its kinds under it, and the laparotomy for a strangulated hernia under Laparotomy
-  assert.deepEqual($$('.sheet .pick-row').map((r) => [r.className, r.querySelector('.row-btn').textContent]), [
-    ['pick-row heading', 'Hernia4 kinds'], ['pick-row kind', 'Inguinal hernia repair'], ['pick-row kind', 'Umbilical hernia repair'],
-    ['pick-row kind', 'Femoral hernia repair'], ['pick-row kind', 'Ventral hernia repair'],
-    ['pick-row heading', 'Laparotomy5 kinds'], ['pick-row kind', 'Laparotomy – strangulated hernia']]);
+  assert.deepEqual($$('.sheet .plist .row-btn').map((r) => [r.className, r.textContent]), [
+    ['row-btn heading', 'Hernia'], ['row-btn kind', 'Inguinal hernia repair'], ['row-btn kind', 'Umbilical hernia repair'],
+    ['row-btn kind', 'Femoral hernia repair'], ['row-btn kind last', 'Ventral hernia repair'],
+    ['row-btn heading', 'Laparotomy'], ['row-btn kind last', 'Laparotomy – strangulated hernia']], 'no "kinds" here: the folder lines show it; the last kind shown ends the line');
   // a procedure opens on top of the list; Cancel (or the dark layer) closes only the procedure, the list is as it was
   await click(byText('.sheet .row-btn', 'Femoral hernia'), 100);
   assert.ok($('#overlay > .layer.stacked .sheet'), 'on top of the list');
@@ -215,32 +220,10 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   await click($('.layer.stacked > .scrim'), 50);
   assert.equal($('.layer.stacked'), null, 'the dark layer closes only the procedure too');
   assert.ok($('#overlay.open'));
-  // the button on the right puts an operation on the New case page ("home"), or takes it off again; it says what a tap does
-  const homeBtn = (name) => byText('.sheet .pick-row', name).querySelector('.home-btn');
-  assert.equal(homeBtn('Hernia').textContent, 'Remove from home', 'a heading on the standard list');
-  assert.equal(homeBtn('Hernia').getAttribute('aria-pressed'), 'true');
-  assert.equal(homeBtn('Femoral hernia').textContent, 'Add to home');
-  search.value = 'lipoma';
-  search.dispatchEvent(new window.Event('input'));
-  await click(homeBtn('Excision of lipoma'), 100);
-  assert.equal(homeBtn('Excision of lipoma').textContent, 'Remove from home', 'it says so at once');
-  assert.match($('#toast').textContent, /Added to home/);
-  assert.equal($('.sheet .search').value, 'lipoma', 'the search stays as it was');
-  search.value = 'debrid';
-  search.dispatchEvent(new window.Event('input'));
-  await click(homeBtn('Debridement (removing dead tissue)'), 100);
-  assert.equal(homeBtn('Debridement (removing dead tissue)').textContent, 'Add to home');
-  assert.match($('#toast').textContent, /Removed from home/);
-  search.value = 'caesarean';
-  search.dispatchEvent(new window.Event('input'));
-  assert.equal(byText('.sheet .pick-row', 'Caesarean section').querySelector('.home-btn'), null, 'always under Deliveries: no button');
   search.value = 'zzz';
   search.dispatchEvent(new window.Event('input'));
   assert.match($('.sheet .plist').textContent, /No match/);
   await click(byText('.sheet .btn', 'Close'));
-  assert.deepEqual(opNames(), ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Wound cleaning and dressing', 'Scrotal hydrocele', 'Excision of lipoma'], 'added at the end, taken off where it was');
-  await wait(300);
-  assert.deepEqual(server.db.prepare("SELECT type FROM events WHERE owner = 'CC1234'").all().map((r) => r.type), ['home', 'home'], 'each change is sent, like a case');
 
   // ---- a delivery that is not an operation words the roles as the obstetric logbook does
   await openProc('Normal delivery');
@@ -263,9 +246,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   await logAs('Surgeon, independent');
   await openProc('Appendicectomy');
   await logAs('Observed', 400);
-  const homeEvents = () => server.db.prepare("SELECT COUNT(*) AS n FROM events WHERE owner = 'CC1234' AND type = 'home'").get().n;
-  assert.equal(homeEvents(), 2, 'the two changes of the list');
-  assert.equal(serverEvents() - homeEvents(), 2);
+  assert.equal(serverEvents(), 2);
   assert.equal($('.chip'), null, 'no sync button when everything is up to date');
   assert.doesNotMatch(document.body.textContent, /null|undefined/, 'no stray "null" on screen');
 
@@ -289,11 +270,11 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.ok($('.sheet .hpick').hidden, 'the list folds away after choosing');
   await logAs('Assisted', 200);
   assert.match($('.who').textContent, /Bo Government Hospital/, 'the tablet now works at the new hospital');
-  assert.equal(serverEvents() - homeEvents(), 2, 'nothing sent while offline');
+  assert.equal(serverEvents(), 2, 'nothing sent while offline');
   assert.equal($('.chip').textContent, 'Offline · 1 waiting');
   window.dispatchEvent(new window.Event('online'));
   await wait(400);
-  assert.equal(serverEvents() - homeEvents(), 3);
+  assert.equal(serverEvents(), 3);
   assert.equal($('.chip'), null, 'no sync button when everything is up to date');
   assert.deepEqual(
     server.db.prepare("SELECT json_extract(payload, '$.procedure') AS p, json_extract(payload, '$.hospital') AS h FROM events WHERE type = 'entry'").all().map((r) => `${r.p}@${r.h}`).sort(),
@@ -332,7 +313,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   const ids = (await post('/api/sup/entries', sup, { candidate: 'CC1234', cursor: 0 })).events.filter((e) => e.type === 'entry').map((e) => e.id);
   assert.equal(ids.length, 3);
   assert.equal((await post('/api/sup/sign', sup, { candidate: 'CC1234', ids })).signed, 3);
-  assert.equal(serverEvents() - homeEvents(), 6); // 3 entries + 3 signatures
+  assert.equal(serverEvents(), 6); // 3 entries + 3 signatures
 
   // ---- the student sees the signatures when the app comes back on the screen, without tapping anything
   await comeBack();
@@ -416,8 +397,8 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   // ---- the More tab: account, supervisors, then the rarely needed things (your data too) folded away under "Advanced"
   assert.deepEqual($$('.more-tab > .card > .card-head, .more-tab > .card > .card-head-row > .card-head, .more-tab summary strong').map((x) => x.textContent), ['Account', 'Your supervisors', 'Advanced'], 'each heading inside its card');
   assert.match($('.more-tab .card-head-note').textContent, /^These supervisors can see your cases and sign them$/, 'on the heading line, no full stop');
-  assert.deepEqual($$('details.advanced h3').map((x) => x.textContent), ['Home', 'Data on this device', 'About'], 'no separate "Your data" part');
-  assert.deepEqual($$('details.advanced .fact-text > span').map((x) => x.textContent), ['Operations', 'Cases', 'Waiting to be sent', 'Last sync', 'Version', 'Your data'],
+  assert.deepEqual($$('details.advanced h3').map((x) => x.textContent), ['Data on this device', 'About'], 'no separate "Your data" part');
+  assert.deepEqual($$('details.advanced .fact-text > span').map((x) => x.textContent), ['Cases', 'Waiting to be sent', 'Last sync', 'Version', 'Your data'],
     'the same rows as the account: label in bold, value under it; "Your data" is one row under About, with a button');
   assert.ok(!$('details.advanced').open, 'Advanced is folded when the tab is opened');
   assert.match(document.body.textContent, /Data on this device/);
@@ -429,9 +410,6 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   $('details.advanced').dispatchEvent(new window.Event('toggle'));
   await comeBack();
   assert.ok($('details.advanced').open, 'a sync redraws the tab but keeps Advanced open');
-
-  // ---- the student's own Operations list: it comes back on another tablet (below), and Reset puts the standard back
-  assert.equal(byText('details.advanced .fact', 'Operations').querySelector('strong').textContent, 'Your own list');
 
   // ---- change password from the More tab
   await click(byText('.btn', 'Change password'));
@@ -464,18 +442,6 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.match(procRow('Caesarean section').textContent, /1 case$/);
   assert.match(procRow('Appendicectomy').textContent, /1 case$/);
   assert.match(procRow('Scrotal hydrocele').textContent, /1 case$/);
-  assert.deepEqual(opNames(), ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Wound cleaning and dressing', 'Scrotal hydrocele', 'Excision of lipoma'], 'the own list came back from the server');
-  // Reset under More (it asks first) puts the standard list back, on this tablet and the others
-  await click(byText('.tab', 'More'));
-  $('details.advanced').open = true;
-  await click(byText('details.advanced .fact', 'Operations').querySelector('.change'));
-  assert.equal($('.sheet h3').textContent, 'Reset home?');
-  await click(byText('.sheet .btn', 'Reset'), 300);
-  assert.equal(byText('details.advanced .fact', 'Operations').querySelector('strong').textContent, 'The standard list');
-  assert.equal(byText('details.advanced .fact', 'Operations').querySelector('.change'), null, 'nothing to reset now');
-  await click(byText('.tab', 'New case'));
-  assert.deepEqual(opNames(), ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele']);
-  assert.equal($('.chip'), null, 'no sync button when everything is up to date');
   await click(byText('.tab', 'History'));
   assert.equal($$('.entry').length, 3);
   assert.equal($$('.tag.ok').length, 3, 'signatures came back too');
@@ -532,7 +498,7 @@ test('a session ended by the server returns to login and keeps the local entries
   $('#cand').value = 'CC1234';
   $('#pw').value = 'even-better-secret-2';
   await submit($('.setup-form'), 700);
-  assert.match(procRow('Hernia').textContent, /2 cases$/, 'the entry made while logged out is still there (with the inguinal hernia: a heading counts its kinds)');
+  assert.equal(procRow('Hernia').querySelector('.proc-count').textContent, '2 cases', 'the entry made while logged out is still there (with the inguinal hernia: a heading counts its kinds)');
   await wait(400);
   assert.equal(serverEvents(), before + 1, 'and it reached the server after logging in again');
 });

@@ -4,7 +4,7 @@
 // Plain JavaScript, no build step. Shared interface pieces live in ui.js.
 
 import {
-  PROCEDURE_GROUPS, PROCEDURES, ALL_PROCEDURES, PROCEDURE_HEADINGS, LOG_DELIVERIES, findHeading, homeList, canBeHome,
+  PROCEDURE_GROUPS, PROCEDURES, ALL_PROCEDURES, PROCEDURE_HEADINGS, LOG_OPERATIONS, LOG_DELIVERIES, findHeading,
   HOSPITALS, APP_VERSION, DETAIL_FIELDS, FOLLOWUP_FIELDS, findProcedure, procName, rolesFor, roleDone, detailFieldsFor, followupFieldsFor,
 } from './config.js';
 import * as core from './core.js';
@@ -367,74 +367,48 @@ function procRow(p, counts, { over = false } = {}) {
   return h('button', { class: heading ? 'proc heading' : 'proc', type: 'button', onclick: () => (heading ? openHeading(p, { over }) : openEntrySheet(p, { over })) },
     h('span', { class: 'proc-text' },
       h('span', { class: 'proc-name' }, p.name),
-      h('span', { class: 'proc-count' }, heading ? `${p.ids.length} kinds · ${cases(counts[p.id] || 0)}` : cases(counts[p.id] || 0))),
-    h('span', { class: heading ? 'proc-open' : 'proc-add', 'aria-hidden': 'true' }));
+      h('span', { class: 'proc-count' }, cases(counts[p.id] || 0))),
+    // a heading: how many kinds ("options" on the screen), on the right next to its arrow
+    heading ? h('span', { class: 'proc-side' }, h('span', { class: 'proc-kinds' }, `${p.ids.length} options`), h('span', { class: 'proc-open', 'aria-hidden': 'true' }))
+      : h('span', { class: 'proc-add', 'aria-hidden': 'true' }));
 }
-
-const homeEntry = (id) => findHeading(id) || findProcedure(id);
 
 function logTab() {
   const counts = caseCounts();
-  // Everything on one page, nothing hidden behind a switch: the student's own operations (their choice, the same on
-  // every tablet: core.homeChoice; the standard list until they change it), a button for every other operation, then
-  // the deliveries. Each list is one white card with a row per procedure. One column on every screen, so the eye goes
-  // straight down.
-  const list = (items) => h('div', { class: 'proc-list' }, items.map(homeEntry).map((p) => procRow(p, counts)));
-  const mine = homeList(core.homeChoice(state.events));
+  // Everything on one page, nothing hidden behind a switch: the operations and the deliveries (the same for every
+  // student, config.js), then a button for every other operation. Each list is one white card with a row per procedure.
+  // One column on every screen, so the eye goes straight down.
+  const list = (ids) => h('div', { class: 'proc-list' }, ids.map((id) => findHeading(id) || findProcedure(id)).map((p) => procRow(p, counts)));
   return h('section', {},
-    // no heading: the open tab at the top (New case) is the page's name. The button for every other operation first, so
-    // it is seen before the lists.
-    h('button', { class: 'btn ghost wide log-more', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Click here to find another operation'),
-    headedCard('Operations', mine.length ? list(mine) : h('p', { class: 'muted proc-empty' }, 'No operations here. Tap the button above to find one and add it to home.')),
-    headedCard('Deliveries', list(LOG_DELIVERIES)));
+    // no heading: the open tab at the top (New case) is the page's name
+    headedCard('Operations', list(LOG_OPERATIONS)),
+    headedCard('Deliveries', list(LOG_DELIVERIES)),
+    h('button', { class: 'btn ghost wide log-more', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Click here to find another operation'));
 }
 
-// The kinds under a heading (Hernia, Laparotomy, Amputation), as rows like on the New case tab; a kind opens the new
-// case on top of this pop-up (Cancel goes back to it, Save closes all).
+// The kinds under a heading (Hernia, Laparotomy, Amputation), looking like a part of the New case tab: the pop-up is the
+// card (headedCard; .sheet.kinds in style.css), its heading at the top and a row per kind from edge to edge, and Close
+// in the bar at the bottom, like the case pop-up. A kind opens the new case on top of this pop-up (Cancel goes back to it, Save
+// closes all).
 function openHeading(x, { over = false } = {}) {
   const counts = caseCounts();
   openSheet([
-    h('h3', {}, x.name),
-    h('div', { class: 'proc-list kinds' }, x.ids.map(findProcedure).map((p) => procRow(p, counts, { over: true }))),
-    h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Close'),
-  ], { over });
-}
-
-// The student's own Operations list changes: a new 'home' event with the whole list (null: the standard list).
-async function saveHome(items) {
-  await core.setHome(items);
-  await refresh();
-  scheduleSync();
+    headedCard(x.name, h('div', { class: 'proc-list' }, x.ids.map(findProcedure).map((p) => procRow(p, counts, { over: true })))),
+    h('div', { class: 'sheet-foot' }, h('button', { class: 'btn ghost', type: 'button', onclick: closeSheet }, 'Close')),
+  ], { over, cls: 'kinds' });
 }
 
 // Every operation, under its group (as in CapaCare's logbook); the kinds of a heading (Hernia, Laparotomy, Amputation)
-// together under it. The search looks at the names of the operations, the headings and the groups, so "ortho" shows
-// the whole group. Tapping a name opens the new case (or the heading's kinds); the button on the right puts it on the
-// New case tab (called "home" on the screen) or takes it off again ("Add to home" / "Remove from home"). The ways of giving birth are always under
-// Deliveries there, so they have no button.
+// together under it, joined to it by a thin grey line like a folder's (.row-btn.kind in style.css; the last kind shown
+// ends the line). The search looks at the names of the operations, the headings and the groups, so "ortho" shows the
+// whole group. Tapping a name opens the new case (or the heading's kinds).
 function openMoreProcedures() {
   const list = h('div', { class: 'plist' });
   const input = h('input', { type: 'search', placeholder: 'Search operation', class: 'search' });
-  const toggle = (p) => {
-    if (!canBeHome(p.id)) return null;
-    const on = homeList(core.homeChoice(state.events)).includes(p.id);
-    return h('button', {
-      class: on ? 'home-btn on' : 'home-btn', type: 'button', 'aria-pressed': String(on),
-      'aria-label': `${on ? 'Remove from home' : 'Add to home'}: ${p.name}`,
-      onclick: async () => {
-        const items = homeList(core.homeChoice(state.events));
-        await saveHome(on ? items.filter((id) => id !== p.id) : [...items, p.id]);
-        draw();
-        toast(on ? 'Removed from home' : 'Added to home', { sub: p.name });
-      },
-    }, on ? 'Remove from home' : 'Add to home');
-  };
   const row = (p, cls = '') => {
     const heading = !!findHeading(p.id);
     // the procedure opens on top of this list: Cancel goes back to it as it was (search, scroll); Save closes both
-    const open = h('button', { class: 'row-btn', type: 'button', onclick: () => (heading ? openHeading(p, { over: true }) : openEntrySheet(p, { over: true })) },
-      heading ? h('span', { class: 'row-text' }, h('span', {}, p.name), h('span', { class: 'muted small' }, `${p.ids.length} kinds`)) : p.name);
-    return h('div', { class: `pick-row ${cls}`.trim() }, open, toggle(p));
+    return h('button', { class: `row-btn ${cls}`.trim(), type: 'button', onclick: () => (heading ? openHeading(p, { over: true }) : openEntrySheet(p, { over: true })) }, p.name);
   };
   const draw = () => {
     const q = input.value.trim().toLowerCase();
@@ -451,7 +425,7 @@ function openMoreProcedures() {
       const rows = items.flatMap((p) => {
         if (!findHeading(p.id)) return all || hit(p.name) ? [row(p)] : [];
         const kinds = p.ids.map(findProcedure).filter((k) => all || hit(p.name) || hit(k.name)); // the heading, then its kinds
-        return kinds.length ? [row(p, 'heading'), ...kinds.map((k) => row(k, 'kind'))] : [];
+        return kinds.length ? [row(p, 'heading'), ...kinds.map((k, i) => row(k, i === kinds.length - 1 ? 'kind last' : 'kind'))] : [];
       });
       return rows.length ? [h('h4', { class: 'plist-group' }, g.name), ...rows] : [];
     });
@@ -461,7 +435,6 @@ function openMoreProcedures() {
   draw();
   openSheet([
     h('h3', {}, 'All operations'),
-    h('p', { class: 'muted pick-hint' }, 'Tap an operation to log it. "Add to home" puts it on your New case page.'),
     input, list, h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Close')], { tall: true });
 }
 
@@ -973,29 +946,12 @@ function moreTab() {
     supervisorsCard(),
     // The things a student rarely needs are folded away, so the first screen stays short and simple.
     advancedCard([
-      ['Home', [homeFact()]],
       ['Data on this device', [
         fact('Cases', m.entries_active),
         fact('Waiting to be sent', n),
         fact('Last sync', timeAgo(state.meta.last_sync_at))]],
       ['About', [fact('Version', APP_VERSION), privacyFact('student')]],
     ]));
-}
-
-// The Operations list on the New case tab: the standard list, or the student's own, which "Reset" puts back to the
-// standard (it asks first). The same on every tablet: it is a 'home' event like the others.
-function homeFact() {
-  const own = core.homeChoice(state.events) !== null;
-  const reset = own ? h('button', {
-    class: 'change', type: 'button',
-    onclick: () => confirmSheet({
-      title: 'Reset home?',
-      text: 'The operations on home (the New case page) go back to the standard list. Your cases are not changed.',
-      action: 'Reset',
-      onAction: async () => { closeSheet(); await saveHome(null); toast('Home reset'); },
-    }),
-  }, 'Reset') : null;
-  return fact('Operations', own ? 'Your own list' : 'The standard list', reset);
 }
 
 function supervisorsCard() {

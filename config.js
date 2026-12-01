@@ -1,7 +1,7 @@
 // config.js — content, not logic: procedures, roles, questions, hospitals and the privacy notice.
 // (Targets are set per student by a supervisor in the app; accounts are made by an administrator in the app.)
 
-export const APP_VERSION = '0.19.1';
+export const APP_VERSION = '0.19.5';
 
 // Where the logbook server lives. '' = the same address the app was loaded from
 // (when the server also serves the app). If the app is hosted elsewhere, for example
@@ -121,7 +121,7 @@ export const findProcedure = (id) => ALL_PROCEDURES.find((p) => p.id === id);
 // Headings that gather the kinds of one operation (since 0.19, asked for by CapaCare). On the New case tab a heading
 // is one row that opens its kinds; in "All operations" the kinds are listed under it, in its surgical group. Each kind
 // is still a procedure of its own (targets, counts, spreadsheets). Heading ids start with h_, so they can never be
-// taken for a procedure id; they are stored in a student's own list (`home` events): never rename or reuse one.
+// taken for a procedure id. Never rename or reuse one.
 export const PROCEDURE_HEADINGS = [
   { id: 'h_hernia', name: 'Hernia', group: 'soft', ids: ['ing_hernia', 'umb_hernia', 'fem_hernia', 'ventral_hernia'] },
   { id: 'h_laparotomy', name: 'Laparotomy', group: 'soft', ids: ['lap_gastric_perf', 'lap_typhoid_perf', 'lap_stoma_reversal', 'strang_hernia', 'lap_other'] },
@@ -131,22 +131,13 @@ export const findHeading = (id) => PROCEDURE_HEADINGS.find((x) => x.id === id);
 // A list of procedure and heading ids as procedure ids, each heading replaced by its kinds.
 export const expandHeadings = (ids) => ids.flatMap((id) => (findHeading(id) ? findHeading(id).ids : [id]));
 
-// The rows on the Log tab (New case), under "Operations" and "Deliveries".
-// Operations: each student chooses their own (in "All operations", Find another operation; a `home` event, see
-// core.homeChoice), so it is the same on every tablet they log in on. HOME_DEFAULT is the list until they change it,
-// and again after "Reset" under More (CapaCare's list, 2026-12). Procedures and headings, in this order.
-export const HOME_DEFAULT = ['h_hernia', 'appendectomy', 'h_laparotomy', 'h_amputation', 'debridement', 'dressing', 'hydrocele'];
-// Deliveries: every way of giving birth, the same for everyone. These are not on the Operations list, also when they
-// are operations (a caesarean): the same row twice on one page looks like a mistake.
+// The rows on the Log tab (New case), the same for every student: under "Operations" CapaCare's list (2026-12),
+// procedures and headings; under "Deliveries" every way of giving birth. Every other operation is in "All operations"
+// (Find another operation).
+export const LOG_OPERATIONS = ['h_hernia', 'appendectomy', 'h_laparotomy', 'h_amputation', 'debridement', 'dressing', 'hydrocele'];
 export const LOG_DELIVERIES = ['normal_delivery', 'cs', 'vacuum_delivery', 'forceps_delivery', 'breech_extraction', 'destructive_delivery'];
-// Can it be on a student's Operations list: a heading, or an operation still offered that is not under Deliveries.
-export const canBeHome = (id) => !!findHeading(id) || (PROCEDURES.some((p) => p.id === id && p.group) && !LOG_DELIVERIES.includes(id));
-// The Operations list a student sees: their own choice (null: none, or reset), each once, without what can no longer be
-// on it (a procedure retired since).
-export const homeList = (items) => [...new Set(Array.isArray(items) ? items : HOME_DEFAULT)].filter(canBeHome);
-// The procedures of the standard list and of Deliveries, each once, in that order (the first ones a supervisor sees
-// when setting targets).
-export const PROCEDURES_TOP = [...new Set([...expandHeadings(HOME_DEFAULT), ...LOG_DELIVERIES])].map(findProcedure);
+// The procedures on the Log tab, each once, in that order (the first ones a supervisor sees when setting targets).
+export const PROCEDURES_TOP = [...new Set(expandHeadings([...LOG_OPERATIONS, ...LOG_DELIVERIES]))].map(findProcedure);
 
 // The four roles CapaCare already uses in its logbook, with its definitions in plain words.
 // "Performed" = supervised or independent (counts towards targets).

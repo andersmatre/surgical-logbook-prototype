@@ -313,35 +313,6 @@ test('students cannot create signatures; a supervisor cannot use the logbook syn
   } finally { await t.s.close(); }
 });
 
-test('a student\'s own Operations list (home) is kept on the server for their other tablets, and shown to no one else', async () => {
-  const t = await start();
-  try {
-    const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
-    const home = (id, items) => ({ id: `44444444-0000-4000-8000-00000000000${id}`, type: 'home', ts: new Date().toISOString(), items, extra: 'dropped' });
-    const ok = home(1, ['h_hernia', 'lipoma']);
-    const reset = home(2, null);
-    const bad = [home(3, ['Free text!']), home(4, 'lipoma'), home(5, ['lipoma', 'lipoma']), home(6, Array.from({ length: 201 }, (_, i) => `p${i}`)), home(7, undefined)];
-    const r = await t.call('/api/sync', { token: student, body: { events: [ok, reset, ...bad], cursor: 0 } });
-    assert.deepEqual(r.body.accepted, [ok.id, reset.id]);
-    assert.deepEqual(r.body.rejected.map((x) => x.reason), ['bad items', 'bad items', 'bad items', 'bad items', 'bad items']);
-    // another tablet gets them back, with only the whitelisted fields
-    const again = await t.call('/api/sync', { token: student, body: { events: [], cursor: 0 } });
-    assert.deepEqual(again.body.events.map(({ ts, ...e }) => e), [{ id: ok.id, type: 'home', items: ['h_hernia', 'lipoma'] }, { id: reset.id, type: 'home', items: null }]);
-    // a supervisor and an administrator see the cases, not the student's list
-    const e1 = entry();
-    await t.call('/api/sync', { token: student, body: { events: [e1], cursor: 0 } });
-    const supToken = await supervisorReady(t);
-    await sup(t, supToken, 'assign', { candidate: 'S001' });
-    const seen = (await sup(t, supToken, 'entries', { candidate: 'S001', cursor: 0 })).body;
-    assert.deepEqual(seen.events.map((e) => e.type), ['entry']);
-    assert.ok(seen.cursor >= 3, 'the cursor moves past what is left out');
-    // the student's list does not count as logging something (last_received)
-    const before = (await sup(t, supToken, 'students')).body.students[0].last_received;
-    await t.call('/api/sync', { token: student, body: { events: [home(8, ['dressing'])], cursor: 0 } });
-    assert.equal((await sup(t, supToken, 'students')).body.students[0].last_received, before);
-  } finally { await t.s.close(); }
-});
-
 test('supervisor: add a student, see the entries, sign them; the student receives the signature', async () => {
   const t = await start();
   try {

@@ -660,7 +660,6 @@ function codebookRows() {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ROLE_IDS = ['observing', 'assisting', 'supervised', 'independent'];
-const MAX_HOME_ITEMS = 200; // more than there are procedures and headings
 const idOk = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 
 // Keeps only answers to known questions (DETAIL_FIELDS or FOLLOWUP_FIELDS in config.js) with an allowed value:
@@ -713,15 +712,6 @@ export function validateEvent(ev, candidate) {
     const answers = cleanAnswers(FOLLOWUP_FIELDS, ev.answers);
     if (!answers) return { reason: 'bad answers' };
     return { clean: { ...base, target: ev.target, known_on: ev.known_on, answers } };
-  }
-  if (ev.type === 'home') {
-    // The student's own Operations list on the New case tab (since 0.19): ids of procedures and headings, or null for
-    // the standard list. Only the form is checked, as for a procedure in an entry: the app leaves out what it no
-    // longer offers.
-    const items = ev.items;
-    if (items !== null && !(Array.isArray(items) && items.length <= MAX_HOME_ITEMS && new Set(items).size === items.length
-      && items.every((id) => typeof id === 'string' && /^[a-z0-9_]{1,40}$/.test(id)))) return { reason: 'bad items' };
-    return { clean: { ...base, items } };
   }
   if (ev.type === 'sign') return { reason: 'sign_not_allowed' };
   if (ev.type === 'target') return { reason: 'target_not_allowed' }; // only a supervisor sets targets (setTargets)
