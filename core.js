@@ -5,7 +5,7 @@
 // from the log. This is what makes later server sync conflict-free: sync just
 // means "upload events the server has not seen".
 
-import { FOLLOWUP_FIELDS, answerLabel, shownAnswers } from './config.js';
+import { FOLLOWUP_FIELDS, answerLabel, shownAnswers, batchOf } from './config.js';
 
 const DB_VERSION = 2;
 let dbName = 'surgical-logbook';
@@ -21,6 +21,19 @@ export function useUser(candidate) {
 
 export const normCandidate = (s) => String(s ?? '').trim().toUpperCase().replace(/\s+/g, '');
 export const validCandidate = (c) => /^[A-Z0-9/_-]{2,20}$/.test(c);
+
+// The administrator's candidates by batch (batchOf in config.js): [{ batch, list }], the newest batch first, the
+// candidate numbers made another way last (batch null). Each list keeps the order given.
+export function byBatch(candidates) {
+  const groups = new Map();
+  for (const c of candidates) {
+    const b = batchOf(c.candidate);
+    const key = b ? b.id : '';
+    if (!groups.has(key)) groups.set(key, { batch: b, list: [] });
+    groups.get(key).list.push(c);
+  }
+  return [...groups.keys()].sort((x, y) => (!x ? 1 : !y ? -1 : y.localeCompare(x))).map((k) => groups.get(k));
+}
 
 export function openDb() {
   if (dbPromise) return dbPromise;

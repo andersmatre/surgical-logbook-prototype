@@ -8,7 +8,7 @@ import { procName, findProcedure } from './config.js';
 import * as core from './core.js';
 import * as api from './api.js';
 import {
-  h, timeAgo, fmtDateTime, stat, cases, appShell, pageScroll, setPageScroll, keepTyping, toast, openSheet, closeSheet, confirmSheet, saveBlob, fact, privacyFact, advancedCard,
+  h, timeAgo, fmtDateTime, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, openSheet, closeSheet, confirmSheet, saveBlob, fact, privacyFact, advancedCard,
   caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard,
 } from './ui.js';
 
@@ -159,7 +159,7 @@ const people = (n) => `${n} ${n === 1 ? 'candidate' : 'candidates'}`;
 const isDelivery = (id) => !!findProcedure(id)?.delivery;
 const isSurgery = (id) => !isDelivery(id) || id === 'cs';
 
-// The numbers at the top, then three tabs: Students (a row each, tap for their page), and Procedures and Hospitals
+// The numbers at the top, then three tabs: Candidates (a row each by batch, tap for their page), and Procedures and Hospitals
 // (a tile each, the most cases first). The log of recent changes is under More.
 function overviewView() {
   const s = ad.stats;
@@ -195,19 +195,41 @@ function overviewView() {
     (pages[ad.overTab] || pages.students)());
 }
 
-// Every student as a row, like a supervisor's My students, with a search: the candidate number, the name, how many
-// cases and the day of the last one, and on the right how many wait for a signature.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// Every candidate as a row, like a supervisor's My candidates, with a search: the candidate number, the name, how many
+// cases and the day of the last one, and on the right how many wait for a signature. Grouped by batch (those who
+// began in the same month: core.byBatch), a white card each, the newest batch first, with the batch's numbers under
+// its heading (batchStats); the candidate numbers made another way last, under "No batch". The search narrows the rows
+// and leaves out a batch with none; the numbers stay those of the whole batch.
 function studentsPart(s) {
   if (!s.students.length) return h('p', { class: 'muted' }, 'No candidates yet. Add them under "Manage users".');
-  return searchable({
-    key: 'studentQuery', placeholder: 'Search candidate number or name', items: s.students, caps: true, list: h('ul', { class: 'list' }),
-    matches: (st, text) => {
-      const q = core.normCandidate(text);
-      return st.candidate.includes(q) || (st.name || '').toUpperCase().replace(/\s+/g, '').includes(q);
-    },
-    item: studentRow,
-    noMatch: 'No candidate matches. Check the candidate number or the name.',
-  });
+  const groups = core.byBatch(s.students);
+  const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: ad.studentQuery, autocapitalize: 'characters', autocomplete: 'off' });
+  const list = h('div', {});
+  const drawList = () => {
+    ad.studentQuery = input.value;
+    const q = core.normCandidate(input.value);
+    const hit = (st) => st.candidate.includes(q) || (st.name || '').toUpperCase().replace(/\s+/g, '').includes(q);
+    const cards = groups.map((g) => [g, g.list.filter(hit)]).filter(([, shown]) => shown.length)
+      .map(([g, shown]) => (g.batch
+        ? headedCard({ title: `Batch ${g.batch.id}`, note: `Began ${MONTHS[g.batch.month - 1]} ${g.batch.year}` }, batchStats(g.list), h('ul', { class: 'list' }, shown.map(studentRow)))
+        : headedCard({ title: 'No batch', note: 'Not year-month and a letter' }, h('ul', { class: 'list' }, shown.map(studentRow)))));
+    list.replaceChildren(...(cards.length ? cards : [h('p', { class: 'muted' }, 'No candidate matches. Check the name or the candidate number.')]));
+  };
+  input.addEventListener('input', drawList);
+  drawList();
+  return [input, list];
+}
+
+// A batch as a whole, in a row of four under its heading: its candidates (the active ones, like the number at the top
+// of the page), their cases, how many of those they performed (surgeon, or delivered), and how many wait for a signature.
+function batchStats(list) {
+  const sum = (key) => list.reduce((n, st) => n + st[key], 0);
+  const active = list.filter((st) => !st.disabled).length;
+  return h('div', { class: 'batch-stats' },
+    stat(active, active === 1 ? 'candidate' : 'candidates'), stat(sum('entries'), 'cases'), stat(sum('performed'), 'performed'),
+    stat(sum('entries') - sum('signed'), 'to sign'));
 }
 
 // A search field right under the switch, and under it the list, which narrows while typing.
@@ -235,8 +257,7 @@ function studentRow(st) {
   return h('li', {},
     h('button', { class: 'srow', onclick: () => openStudent(st.candidate) },
       h('span', { class: 'srow-main' },
-        h('strong', {}, st.candidate),
-        st.name ? h('span', { class: 'small' }, st.name) : null,
+        accountLines(st.candidate, st.name),
         h('span', { class: 'muted small' }, st.last_performed_on ? `${cases(st.entries)} · last case ${core.fmtDate(st.last_performed_on)}` : 'No cases yet')),
       st.disabled ? h('span', { class: 'tag' }, 'Disabled')
         : waiting > 0 ? h('span', { class: 'tag warn' }, `${waiting} to sign`)
@@ -454,11 +475,12 @@ async function loadDetail(candidate, { quiet = false } = {}) {
 function detailView() {
   const d = ad.detail;
   const name = nameOf(d.candidate);
-  const head = (tabs) => h('div', { class: 'sheet-head' },
+  // the numbers, which are the same on every tab, above the tabs: all in the heading, which stays while the rest scrolls
+  const head = (tabs, stats = null) => h('div', { class: 'sheet-head' },
     h('div', { class: 'case-top' },
-      h('div', { class: 'case-top-text' }, h('h3', { class: 'case-title' }, d.candidate), name ? h('p', { class: 'case-sub' }, name) : null),
+      h('div', { class: 'case-top-text' }, h('h3', { class: 'case-title' }, name || d.candidate), name ? h('p', { class: 'case-sub' }, d.candidate) : null),
       ad.users?.some((u) => u.id === d.candidate) ? h('button', { class: 'btn ghost', type: 'button', onclick: () => openUser(d.candidate) }, 'Account') : null),
-    tabs);
+    stats, tabs);
   if (d.loading) return { head: head(null), body: h('p', { class: 'muted' }, 'Loading cases…') };
   if (d.error) return { head: head(null), body: h('div', { class: 'card' }, h('p', { class: 'error' }, d.error), h('button', { class: 'btn', onclick: () => loadDetail(d.candidate) }, 'Try again')) };
 
@@ -476,11 +498,8 @@ function detailView() {
   // its own label: the switch on the Overview under the pop-up is drawn at the same time (segSwitch slides by label)
   const tabs = segSwitch('What to show about the candidate', [['cases', 'Cases'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });
   return {
-    head: head(tabs),
-    body: [
-      h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed, 'signed'), stat(d.entries.length - signed, 'to sign')),
-      (pages[ad.detailTab] || pages.cases)(),
-    ],
+    head: head(tabs, h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed, 'signed'), stat(d.entries.length - signed, 'to sign'))),
+    body: (pages[ad.detailTab] || pages.cases)(),
   };
 }
 
@@ -503,7 +522,7 @@ function openShowFilter() {
 }
 
 function usersView() {
-  const input = h('input', { type: 'search', class: 'search', placeholder: 'Search candidate number or name', value: ad.query, autocomplete: 'off' });
+  const input = h('input', { type: 'search', class: 'search', placeholder: 'Search name or candidate number', value: ad.query, autocomplete: 'off' });
   const show = SHOW.find(([id]) => id === ad.filter) || SHOW[0];
   const list = h('div', { class: 'users-list' }); // room under the Show filter (.users-list in style.css)
   // a white card per kind of account with its heading inside (headedCard); in the order the server sends them
@@ -561,12 +580,11 @@ async function openStandardTargets() {
 
 function userRow(u) {
   const meta = [ROLE_NAME[u.role], `last login ${u.last_login_at ? timeAgo(u.last_login_at) : 'never'}`, u.role === 'student' ? cases(u.entries) : null].filter(Boolean).join(' · ');
-  // laid out like the rows on Overview and a supervisor's My students: the id, the name under it, then a grey line
+  // laid out like the rows on Overview and a supervisor's My candidates: the name, the id under it, then a grey line
   return h('li', {},
     h('button', { class: 'srow', onclick: () => openUser(u.id) },
       h('span', { class: 'srow-main' },
-        h('strong', {}, u.id),
-        u.name ? h('span', { class: 'small' }, u.name) : null,
+        accountLines(u.id, u.name),
         h('span', { class: 'muted small' }, meta)),
       u.disabled ? h('span', { class: 'tag' }, 'Disabled') : (!u.password_set ? h('span', { class: 'tag' }, 'First login waiting') : null)));
 }
@@ -630,9 +648,9 @@ function openUser(id) {
     ];
   }
   if (u.role === 'supervisor') {
-    // a student by candidate number, like everywhere else; the name in grey under it
+    // a candidate by name, like everywhere else; the candidate number in grey under it
     people = group('Candidates', 'This supervisor can see their cases and sign them.',
-      u.students.map((sid) => person(sid, nameOf(sid), () => act(u.id, (t) => api.adminUnassign(t, u.id, sid), 'Removed'))),
+      u.students.map((sid) => person(nameOf(sid) || sid, nameOf(sid) ? sid : null, () => act(u.id, (t) => api.adminUnassign(t, u.id, sid), 'Removed'))),
       'None yet. A supervisor adds candidates in the app, or you add a supervisor to a candidate here.');
   }
 
@@ -641,8 +659,8 @@ function openUser(id) {
     h('div', { class: 'sheet-head' },
       h('div', { class: 'case-top' },
         h('div', { class: 'case-top-text' },
-          h('h3', { class: 'case-title' }, u.id),
-          h('p', { class: 'case-sub' }, [ROLE_NAME[u.role], u.name].filter(Boolean).join(' · '))),
+          h('h3', { class: 'case-title' }, u.name || u.id),
+          h('p', { class: 'case-sub' }, [ROLE_NAME[u.role], u.name ? u.id : null].filter(Boolean).join(' · '))),
         tag ? h('div', { class: 'e-tags' }, tag) : null)),
     h('div', { class: 'acct' },
       me ? h('p', { class: 'note-info' }, 'This is your own account. Change your password or log out under More. Another administrator is needed to reset or disable it.') : null,
@@ -743,14 +761,14 @@ function confirmDisable(u) {
 // The only time an initial password is visible. It cannot be looked up afterwards.
 function showPasswords(title, rows, skipped = []) {
   const text = ['account,name,initial_password', ...rows.map((r) => `${r.id},${r.name || ''},${r.password}`)].join('\n');
-  // a row per person in a grey box, like the people in an account's pop-up: the id, the name in grey under it, and the
+  // a row per person in a grey box, like the people in an account's pop-up: the name, the id in grey under it, and the
   // password on the right; Done and Copy all at the bottom, like Cancel and Save
   openSheet([
     h('h3', {}, title),
     h('p', { class: 'note' }, 'Write these down or copy them now. They are not stored and cannot be shown again. Hand each one to the person through CapaCare, one at a time, not in a group chat.'),
     rows.length
       ? h('div', { class: 'facts pw-list' }, rows.map((r) => h('div', { class: 'fact pw-row' },
-        h('span', { class: 'fact-text' }, h('strong', {}, r.id), r.name ? h('span', {}, r.name) : null),
+        h('span', { class: 'fact-text' }, h('strong', {}, r.name || r.id), r.name ? h('span', {}, r.id) : null),
         h('span', { class: 'mono pw', 'aria-label': `Initial password for ${r.id}` }, r.password))))
       : null,
     skipped.length ? h('p', { class: 'muted small' }, `Not created: ${skipped.map((x) => `${x.id} (${x.reason})`).join(', ')}`) : null,

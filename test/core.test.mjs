@@ -197,6 +197,17 @@ test('details are stored with the entry; follow-ups are added on top, newest ans
   assert.equal(m.followups, 3);
 });
 
+test('batches: candidates who began in the same month together, the newest first, other numbers last', async () => {
+  const { batchOf } = await import('../config.js');
+  assert.deepEqual(batchOf('1997-03D'), { id: '1997-03', year: 1997, month: 3 });
+  assert.deepEqual(batchOf('2015-11AB'), { id: '2015-11', year: 2015, month: 11 });
+  for (const c of ['CC1234', '1997-13D', '1997-03', '97-03D', 'SUP-ANNA', '']) assert.equal(batchOf(c), null, `${c} is no batch`);
+  const groups = core.byBatch(['CC1001', '1997-03D', '1998-09A', '1997-03E', 'SUP-ANNA'].map((candidate) => ({ candidate })));
+  assert.deepEqual(groups.map((g) => [g.batch && g.batch.id, g.list.map((x) => x.candidate)]),
+    [['1998-09', ['1998-09A']], ['1997-03', ['1997-03D', '1997-03E']], [null, ['CC1001', 'SUP-ANNA']]]);
+  assert.deepEqual(core.byBatch([]), []);
+});
+
 test('the procedure list: ids are valid and unique, every group and Log-tab button exists, roles are worded per procedure', async () => {
   const cfg = await import('../config.js');
   const ids = cfg.ALL_PROCEDURES.map((p) => p.id);

@@ -113,6 +113,10 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.tbl'), null, 'no wide tables any more');
   // a row per student, like a supervisor's My students
   assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC1001', 'CC1002']);
+  // grouped by batch (core.byBatch); these numbers are not year-month and a letter, so one card "No batch", without
+  // the numbers a batch has
+  assert.deepEqual($$('.main .card.headed .card-head').map((e) => e.textContent), ['No batch']);
+  assert.equal($('.main .batch-stats'), null);
   const row1 = byText('.srow', 'CC1001');
   assert.match(row1.textContent, /2 cases · last case 20 Oct/);
   assert.equal(row1.querySelector('.tag').textContent, '2 to sign');
@@ -196,7 +200,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.main h2'), null, 'no heading: the open tab at the top is the name of the page');
   assert.ok(byText('.users-head .btn', 'Add users'), '"Add users" stays at the top');
   // "Standard targets" beside it: the same pop-up as a supervisor's targets, for every student
-  assert.deepEqual($$('.users-head .btn').map((b) => b.textContent), ['Standard targets', 'Add users']);
+  assert.deepEqual($$('.users-head .btn').map((b) => b.textContent), ['Add users', 'Standard targets']);
   await click(byText('.users-head .btn', 'Standard targets'), 200);
   assert.equal($('.sheet h3').textContent, 'Standard targets');
   assert.equal($('.sheet .targets-name').textContent, 'For every candidate');
@@ -218,11 +222,11 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   const heads = () => $$('.main .card.headed > .card-head').map((e) => [e.textContent, e.parentNode.querySelectorAll('.srow').length]);
   assert.deepEqual(heads(), [['Administrators', 1], ['Supervisors', 1], ['Candidates', 2]]);
   type($('.search'), 'anna');
-  assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['SUP-ANNA']);
+  assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['Dr Anna Kamara'], 'the name first');
   assert.deepEqual(heads(), [['Supervisors', 1]], 'only the headings that have rows');
-  // like the rows elsewhere: the id alone in medium, the name under it in plain text, then the grey line
+  // like the rows elsewhere: the name in medium, the id under it in plain text, then the grey line
   assert.deepEqual([...$('.srow .srow-main').children].map((e) => [e.tagName, e.className, e.textContent.replace(/ · last login.*/, '')]),
-    [['STRONG', '', 'SUP-ANNA'], ['SPAN', 'small', 'Dr Anna Kamara'], ['SPAN', 'muted small', 'Supervisor']]);
+    [['STRONG', '', 'Dr Anna Kamara'], ['SPAN', 'small', 'SUP-ANNA'], ['SPAN', 'muted small', 'Supervisor']]);
   type($('.search'), '');
   // "Show": a button like the filters in History, a pop-up with a row per kind of account and how many there are
   assert.equal($('.main select'), null, 'no drop-down list');
@@ -284,13 +288,14 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.match($('.sheet').textContent, /3 accounts created/);
   assert.match($('.sheet').textContent, /Not created: CC1001/);
   assert.match($('.sheet').textContent, /cannot be shown again/);
-  // a row per person in a grey box: the id, the name in grey under it, the password on the right
+  // a row per person in a grey box: the name, the id in grey under it (only the id when there is no name), the password on the right
   assert.equal($('.sheet table'), null, 'no table');
   const pwRows = $$('.sheet .pw-row');
-  const shown = Object.fromEntries(pwRows.map((r) => [r.querySelector('.fact-text strong').textContent, r.querySelector('.pw').textContent]));
+  const idOf = (r) => (r.querySelector('.fact-text span') || r.querySelector('.fact-text strong')).textContent;
+  const shown = Object.fromEntries(pwRows.map((r) => [idOf(r), r.querySelector('.pw').textContent]));
   assert.deepEqual(Object.keys(shown), ['CC2001', 'CC2002', 'CC2003']);
   assert.ok(await loginOk('CC2001', shown.CC2001), 'the shown password works');
-  assert.equal(pwRows[0].querySelector('.fact-text span').textContent, 'Mohamed Kamara', 'the name is shown with the password');
+  assert.equal(pwRows[0].querySelector('.fact-text strong').textContent, 'Mohamed Kamara', 'the name is shown with the password, first');
   assert.deepEqual($$('.sheet .sheet-foot .btn').map((b) => b.textContent), ['Done', 'Copy all']);
   await click(byText('.sheet .btn', 'Done'));
   assert.equal($('#ids').value, '', 'the list is cleared');
@@ -322,7 +327,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.ok(byText('.users-head .btn', 'Add users'), 'back on the list');
   assert.ok(byText('.srow', 'Mohamed Kamara'), 'the name is in the list');
   type($('.search'), 'mohamed');
-  assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC2001'], 'search finds a name');
+  assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['Mohamed Kamara'], 'search finds a name');
   type($('.search'), '');
 
   // ---- a student: give a supervisor access
@@ -352,7 +357,8 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   await click(byText('.sheet .btn', 'Close'));
   // the supervisor's pop-up lists the student the same way
   await click(byText('.srow', 'SUP-ANNA'), 200);
-  assert.equal($('.sheet .case-sub').textContent, 'Supervisor · Dr Anna Kamara');
+  assert.equal($('.sheet .case-title').textContent, 'Dr Anna Kamara', 'the name first');
+  assert.equal($('.sheet .case-sub').textContent, 'Supervisor · SUP-ANNA');
   assert.equal(byText('.sheet .fact', 'Cases'), undefined, 'cases only for a candidate');
   const studentRow = byText('.sheet .acct .facts .fact', 'CC1002');
   assert.ok(studentRow.closest('.facts').previousElementSibling.matches('.acct-note'), 'under the Candidates heading');
@@ -373,7 +379,8 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   type($('#rename'), '  Fatmata   Bangura ');
   await click(byText('.sheet .btn', 'Save'), 800);
   assert.match($('#toast').textContent, /Name saved/);
-  assert.match($('.sheet .case-sub').textContent, /Candidate · Fatmata Bangura/);
+  assert.equal($('.sheet .case-title').textContent, 'Fatmata Bangura');
+  assert.match($('.sheet .case-sub').textContent, /Candidate · CC1002/);
   assert.equal(server.db.prepare("SELECT display_name FROM users WHERE candidate = 'CC1002'").get().display_name, 'Fatmata Bangura');
   assert.equal(byText('.sheet .fact', 'Name').querySelector('.change').textContent, 'Change');
 

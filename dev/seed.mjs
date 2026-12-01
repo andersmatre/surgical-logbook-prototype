@@ -20,7 +20,9 @@ export const DEMO_ACCOUNTS = [
   { id: 'CC1003', role: 'student', name: 'Demo Candidate Three', note: 'a medium amount, none signed' },
   { id: 'CC1004', role: 'student', name: 'Demo Candidate Four', note: 'no entries yet (empty screens)' },
   { id: 'CC1099', role: 'student', name: 'Demo New Candidate', note: 'has not chosen a password yet', fresh: true },
-  { id: 'SUP-DEMO', role: 'supervisor', name: 'Dr Demo Supervisor', note: 'supervises CC1001, CC1002 and CC1003' },
+  { id: '1997-03D', role: 'student', name: 'Demo Batch Candidate D', note: 'batch 1997-03: 20 entries, 12 signed', batch: true },
+  { id: '1997-03E', role: 'student', name: 'Demo Batch Candidate E', note: 'batch 1997-03: 12 entries, none signed', batch: true },
+  { id: 'SUP-DEMO', role: 'supervisor', name: 'Dr Demo Supervisor', note: 'supervises CC1001, CC1002, CC1003, 1997-03D and 1997-03E' },
   { id: 'ADMIN-DEMO', role: 'admin', name: 'Demo Administrator', note: 'sees everything' },
 ];
 
@@ -69,17 +71,26 @@ function voidEntry(db, student, target, now) {
   insertEvent(db, student, clean, ts);
 }
 
-// Adds the demo data to an open database. Returns false (and changes nothing) if it is already there.
+// Adds the demo data to an open database. Returns false (and changes nothing) if it is already there. An older dev
+// database gets the batch accounts (added in 0.19.8) on its next start, without a reset.
 export async function seedDemo(db, { now = Date.now() } = {}) {
-  if (db.prepare('SELECT 1 FROM users WHERE candidate = ?').get('CC1001')) return false;
-  for (const a of DEMO_ACCOUNTS) {
-    await addUser(db, a.id, DEMO_PASSWORD, { role: a.role, name: a.name, actor: 'dev-seed' });
-    if (!a.fresh) db.prepare('UPDATE users SET must_change = 0 WHERE candidate = ?').run(a.id);
-  }
-  for (const s of ['CC1001', 'CC1002', 'CC1003']) assign(db, 'SUP-DEMO', s, { actor: 'dev-seed' });
-
+  const has = (id) => !!db.prepare('SELECT 1 FROM users WHERE candidate = ?').get(id);
   const nowIso = new Date(now).toISOString();
   const sup = { id: 'SUP-DEMO', name: 'Dr Demo Supervisor' };
+  const add = async (a) => {
+    await addUser(db, a.id, DEMO_PASSWORD, { role: a.role, name: a.name, actor: 'dev-seed' });
+    if (!a.fresh) db.prepare('UPDATE users SET must_change = 0 WHERE candidate = ?').run(a.id);
+  };
+  const batchAccounts = DEMO_ACCOUNTS.filter((a) => a.batch && !has(a.id));
+  if (has('CC1001')) {
+    if (!batchAccounts.length) return false;
+    for (const a of batchAccounts) await add(a);
+    seedBatch(db, sup, now, nowIso);
+    return true;
+  }
+  for (const a of DEMO_ACCOUNTS) await add(a);
+  for (const s of ['CC1001', 'CC1002', 'CC1003']) assign(db, 'SUP-DEMO', s, { actor: 'dev-seed' });
+  seedBatch(db, sup, now, nowIso);
 
   const one = addEntries(db, 'CC1001', 60, 1001, now);
   signEntries(db, sup, 'CC1001', one.slice(0, 35), nowIso); // the oldest ones are signed
@@ -91,6 +102,15 @@ export async function seedDemo(db, { now = Date.now() } = {}) {
 
   addEntries(db, 'CC1003', 25, 1003, now);
   return true;
+}
+
+// The batch 1997-03 (CapaCare's numbers: year-month and a letter): two candidates under SUP-DEMO, so the
+// administrator's Overview has a batch with numbers, above "No batch" (the CC numbers).
+function seedBatch(db, sup, now, nowIso) {
+  for (const s of ['1997-03D', '1997-03E']) assign(db, 'SUP-DEMO', s, { actor: 'dev-seed' });
+  const d = addEntries(db, '1997-03D', 20, 1997031, now);
+  signEntries(db, sup, '1997-03D', d.slice(0, 12), nowIso);
+  addEntries(db, '1997-03E', 12, 1997032, now);
 }
 
 // ---- command line ------------------------------------------------------------

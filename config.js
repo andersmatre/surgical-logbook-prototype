@@ -1,7 +1,7 @@
 // config.js — content, not logic: procedures, roles, questions, hospitals and the privacy notice.
 // (Targets are set per student by a supervisor in the app; accounts are made by an administrator in the app.)
 
-export const APP_VERSION = '0.19.7';
+export const APP_VERSION = '0.19.8';
 
 // Where the logbook server lives. '' = the same address the app was loaded from
 // (when the server also serves the app). If the app is hosted elsewhere, for example
@@ -140,6 +140,14 @@ export const LOG_OPERATIONS = ['h_hernia', 'appendectomy', 'h_laparotomy', 'h_am
 export const LOG_DELIVERIES = ['normal_delivery', 'cs', 'vacuum_delivery', 'forceps_delivery', 'breech_extraction', 'destructive_delivery'];
 // The procedures on the Log tab, each once, in that order (the first ones a supervisor sees when setting targets).
 export const PROCEDURES_TOP = [...new Set(expandHeadings([...LOG_OPERATIONS, ...LOG_DELIVERIES]))].map(findProcedure);
+
+// CapaCare's candidate numbers are the year and month the candidate began and a letter: 2015-03D. Those who began in
+// the same month are a batch (the administrator's Overview groups them). Returns { id: '2015-03', year, month } or null
+// for a number that is not made that way (an older account, a supervisor's own logbook).
+export function batchOf(candidate) {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])[A-Z]/.exec(String(candidate || ''));
+  return m ? { id: `${m[1]}-${m[2]}`, year: Number(m[1]), month: Number(m[2]) } : null;
+}
 
 // The four roles CapaCare already uses in its logbook, with its definitions in plain words.
 // "Performed" = supervised or independent (counts towards targets).

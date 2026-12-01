@@ -226,7 +226,7 @@ function header() {
   return h('header', { class: 'top' },
     h('div', { class: 'brand' },
       h('strong', {}, 'CapaCare logbook'),
-      h('span', { class: 'who' }, [state.profile.student, state.session.name, state.profile.hospital].filter(Boolean).join(' · '))),
+      h('span', { class: 'who' }, [state.session.name, state.profile.student, state.profile.hospital].filter(Boolean).join(' · '))),
     chipFor(syncStatus()));
 }
 

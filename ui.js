@@ -59,6 +59,9 @@ export const fmtDateTime = (iso) => {
 };
 
 export const stat = (n, label) => h('div', { class: 'stat' }, h('strong', {}, n), h('span', {}, label));
+// An account in a row: the name first and plain, the id (candidate number) small under it; only the id when there is
+// no name (since 0.19.8; before that the id came first). The same order in the heading of an account's pop-up.
+export const accountLines = (id, name) => (name ? [h('strong', {}, name), h('span', { class: 'small' }, id)] : [h('strong', {}, id)]);
 // A number of entries in words: "1 case", "3 cases".
 export const cases = (n) => `${n} ${n === 1 ? 'case' : 'cases'}`;
 

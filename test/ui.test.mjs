@@ -152,7 +152,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.ok($('.shell > .top-bar > .top + .nav') && $('.shell > .top-bar + .main'), 'header and tabs at the top, the page under them scrolls on its own');
   assert.ok($('.shell > .main > .page'), 'the content sits in .page, which is always a little taller than the screen');
   assert.deepEqual($$('.nav .tab').map((t) => t.textContent), ['New case', 'History', 'Progress', 'More'], 'the first tab says what it is for');
-  assert.match($('.who').textContent, /CC1234 · Mohamed Kamara · Masanga Hospital/);
+  assert.match($('.who').textContent, /Mohamed Kamara · CC1234 · Masanga Hospital/);
   assert.doesNotMatch(document.body.textContent, /never type/i, 'no warning about typing patient data: there is nowhere to type it');
   assert.equal($('.banner'), null, 'no version strip on the screens: the version is under More, About');
   assert.doesNotMatch(document.body.textContent, /Version \d/);

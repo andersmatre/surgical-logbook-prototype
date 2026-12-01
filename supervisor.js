@@ -9,7 +9,7 @@ import { procName } from './config.js';
 import * as core from './core.js';
 import * as api from './api.js';
 import {
-  h, daysAgo, stat, cases, appShell, pageScroll, setPageScroll, keepTyping, toast, closeSheet, confirmSheet, caseRow, fact, privacyFact, advancedCard,
+  h, daysAgo, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, closeSheet, confirmSheet, caseRow, fact, privacyFact, advancedCard,
   procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard,
 } from './ui.js';
 
@@ -200,7 +200,7 @@ function studentsView() {
       h('button', { class: 'btn wide', onclick: () => goTab('manage') }, 'Add candidates'));
   } else {
     // a search like the one on Manage students: candidate number or name; the list narrows while typing
-    const input = h('input', { type: 'search', placeholder: 'Search candidate number or name', class: 'search', value: sv.myQuery, autocapitalize: 'characters', autocomplete: 'off' });
+    const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: sv.myQuery, autocapitalize: 'characters', autocomplete: 'off' });
     const ul = h('ul', { class: 'list' });
     const drawList = () => {
       sv.myQuery = input.value;
@@ -209,11 +209,10 @@ function studentsView() {
       ul.replaceChildren(...(shown.length ? shown.map((s) => h('li', {},
         h('button', { class: 'srow', onclick: () => { sv.detailTab = 'sign'; loadDetail(s.candidate); } },
           h('span', { class: 'srow-main' },
-            h('strong', {}, s.candidate),
-            s.name ? h('span', { class: 'small' }, s.name) : null,
+            accountLines(s.candidate, s.name),
             h('span', { class: 'muted small' }, lastLogged(s))),
           s.unsigned > 0 ? h('span', { class: 'tag warn' }, `${s.unsigned} to sign`) : s.entries ? h('span', { class: 'tag ok' }, 'All signed') : null)))
-        : [h('p', { class: 'muted' }, 'None of your candidates match. Check the candidate number or the name.')]));
+        : [h('p', { class: 'muted' }, 'None of your candidates match. Check the name or the candidate number.')]));
     };
     input.addEventListener('input', drawList);
     drawList();
@@ -242,10 +241,11 @@ function detailView() {
   const d = sv.detail;
   const name = nameOf(d.candidate);
   const who = name || d.candidate; // first on the grey line of a case pop-up: whose case it is
-  const head = (tabs) => h('div', { class: 'sheet-head' },
+  // the numbers, which are the same on every tab, above the tabs: all in the heading, which stays while the rest scrolls
+  const head = (tabs, stats = null) => h('div', { class: 'sheet-head' },
     h('div', { class: 'case-top' },
-      h('div', { class: 'case-top-text' }, h('h3', { class: 'case-title' }, d.candidate), name ? h('p', { class: 'case-sub' }, name) : null)),
-    tabs);
+      h('div', { class: 'case-top-text' }, h('h3', { class: 'case-title' }, name || d.candidate), name ? h('p', { class: 'case-sub' }, d.candidate) : null)),
+    stats, tabs);
   if (d.loading) return { head: head(null), body: h('p', { class: 'muted' }, 'Loading cases…') };
   if (d.error) return { head: head(null), body: h('div', { class: 'card' }, h('p', { class: 'error' }, d.error), h('button', { class: 'btn', onclick: () => loadDetail(d.candidate) }, 'Try again')) };
 
@@ -299,11 +299,8 @@ function detailView() {
 
   // To sign, Signed and Progress: tabs whose blue line slides to the tab that is tapped (segSwitch in ui.js)
   const tabs = segSwitch('What to show about the candidate', [['sign', 'To sign'], ['signed', 'Signed'], ['progress', 'Progress']], sv.detailTab, (id) => { sv.detailTab = id; panelTop = true; draw(); });
-  const body = [
-    h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed.length, 'signed'), stat(unsigned.length, 'to sign')),
-    (pages[sv.detailTab] || pages.sign)(),
-  ];
-  return { head: head(tabs), body, action };
+  const body = (pages[sv.detailTab] || pages.sign)();
+  return { head: head(tabs, h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed.length, 'signed'), stat(unsigned.length, 'to sign'))), body, action };
 }
 
 // ---- progress and targets -------------------------------------------------------------------
@@ -331,8 +328,8 @@ function progressPage(d) {
 function openTargets(d) {
   const std = d.standard || {};
   openTargetsSheet({
-    title: `Targets for ${d.candidate}`,
-    sub: nameOf(d.candidate),
+    title: `Targets for ${nameOf(d.candidate) || d.candidate}`,
+    sub: nameOf(d.candidate) ? d.candidate : null,
     intro: Object.keys(std).length
       ? 'How many of each procedure the candidate should perform as surgeon. The standard for every candidate is filled in; change it only if this candidate needs something else. Leave empty for no target.'
       : 'How many of each procedure the candidate should perform as surgeon. Leave empty for no target.',
@@ -418,7 +415,7 @@ function removePart() {
   if (!mine.length) return h('p', { class: 'muted' }, 'None yet. Add them below.');
   return [
     h('div', { class: 'list mine-list' }, mine.map((c) => h('div', { class: 'addrow' },
-      h('span', { class: 'srow-main' }, h('strong', {}, c.candidate), c.name ? h('span', { class: 'small' }, c.name) : null,
+      h('span', { class: 'srow-main' }, accountLines(c.candidate, c.name),
         h('span', { class: 'muted small' }, lastLogged(c))),
       // filled red, as Add is filled blue
       h('button', { class: 'btn small danger', type: 'button', 'aria-label': `Remove ${c.candidate}`, onclick: () => confirmRemove(c.candidate) }, 'Remove')))),
@@ -428,7 +425,7 @@ function removePart() {
 function addPart() {
   const list = h('div', { class: 'list add-list' }); // the same list and rows as My students, with Add on the right
   const more = h('p', { class: 'muted small', hidden: true }); // "Showing 40 of 120", under the card
-  const input = h('input', { type: 'search', placeholder: 'Search candidate number or name', class: 'search', value: sv.query, autocapitalize: 'characters', autocomplete: 'off' });
+  const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: sv.query, autocapitalize: 'characters', autocomplete: 'off' });
   const drawList = () => {
     sv.query = input.value;
     more.hidden = true;
@@ -440,7 +437,7 @@ function addPart() {
     list.replaceChildren(
       ...(shown.length
         ? shown.map((c) => h('div', { class: 'addrow' },
-          h('span', { class: 'srow-main' }, h('strong', {}, c.candidate), c.name ? h('span', { class: 'small' }, c.name) : null,
+          h('span', { class: 'srow-main' }, accountLines(c.candidate, c.name),
             h('span', { class: 'muted small' }, lastLogged(c))),
           h('button', { class: 'btn small', type: 'button', onclick: () => addStudent(c, drawList) }, 'Add')))
         : [h('p', { class: 'muted' }, q ? 'No match. Check the candidate number, or ask CapaCare to create the account.' : 'Every candidate is already added.')]));

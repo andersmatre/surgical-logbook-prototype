@@ -174,7 +174,7 @@ html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the wi
 /* room under the tabs at the bottom of a heading (a student, a case): .sheet.split > .sheet-body has none at the top */
 .sheet.split > .sheet-head:has(.ctabs) + .sheet-body { padding-top: 16px; }
 .case-tab > :first-child { margin-top: 0; } /* the first card of a case right at that room, not 12 px further down */
-.student-sheet .stats { margin-top: 0; }
+.student-sheet .sheet-head .stats { margin: 12px 0 0; } /* a candidate's numbers in the heading, between the name and the tabs (since 0.19.8) */
 .case-top .btn { flex: none; min-height: 44px; padding: 8px 14px; }
 .case-top .btn.ghost { background: var(--card); }
 /* To sign: "3 cases waiting" with Select all, right above the cases */
@@ -354,6 +354,12 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; text-align: center; display: flex; flex-direction: column; }
 .stat strong { font-size: 30px; color: var(--main-dark); }
 .stat span { color: var(--muted); font-size: 14px; }
+/* Overview, Candidates: a batch's numbers in a row of four under its heading, without boxes (they are inside the
+   batch's card), a light line under them like the one under the heading. */
+.batch-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 16px; border-bottom: 1px solid #efede6; }
+.batch-stats .stat { border: 0; background: none; padding: 0; }
+.batch-stats .stat strong { font-size: 24px; }
+@media (max-width: 520px) { .batch-stats .stat span { font-size: 12px; } } /* "candidates" still fits in a quarter of a phone */
 /* Progress: under each heading one white card with a row per procedure (the one-card rule for lists, .list): the name
    and the count on top, the bar when there is a target, then observed and assisted in grey. */
 .prows { display: grid; gap: 8px; }

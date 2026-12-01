@@ -96,7 +96,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.deepEqual($$('.manage > .card.headed > .card-head').map((x) => x.textContent), ['Your candidates', 'Add candidates'], 'two parts, each a card with its heading inside, no tabs');
   assert.equal($('.main h2'), null, 'no heading: the open tab at the top is the name of the page');
   assert.match($('.manage').textContent, /None yet. Add them below./);
-  assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1001', 'CC1002']);
+  assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['Mohamed Kamara', 'CC1002'], 'the name first, the number when there is none');
   type($('.search'), 'cc1002');
   assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1002']);
   await click(byText('.btn', 'Add', $('.add-list .addrow')));
@@ -104,11 +104,11 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.doesNotMatch($('#toast').textContent, /null/);
   assert.doesNotMatch($('.main').textContent, /null|undefined/);
   type($('.search'), '');
-  assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1001'], 'an added candidate leaves the list');
+  assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['Mohamed Kamara'], 'an added candidate leaves the list');
   type($('.search'), 'zzz');
   assert.match($('.add-list').textContent, /No match/);
   type($('.search'), 'mohamed');
-  assert.match($('.add-list .addrow').textContent, /CC1001\s*Mohamed Kamara/, 'a candidate can be found by name');
+  assert.match($('.add-list .addrow').textContent, /^Mohamed Kamara\s*CC1001/, 'a candidate can be found by name');
   assert.match($('.add-list .addrow').textContent, /3 cases · last case logged (\d+ days ago|\d+ \w+)/, 'with how many cases and when the last was logged, like My candidates');
   type($('.search'), '');
   await click(byText('.btn', 'Add', $('.add-list .addrow')));
@@ -125,7 +125,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.match($('.nav .badge').textContent, /4/, 'badge counts all entries waiting');
   // a search like on Add students: by candidate number or name
   type($('.search'), 'mohamed');
-  assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC1001'], 'found by name');
+  assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['Mohamed Kamara'], 'found by name');
   type($('.search'), 'cc 1002');
   assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC1002'], 'and by candidate number');
   type($('.search'), 'zzz');
@@ -137,8 +137,8 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   // the student opens in a pop-up over My students, which stays as it was under it
   await click(rows[0], 500);
   assert.ok($('#panel.open .sheet'), 'a pop-up, not a page');
-  assert.equal($('#panel .case-title').textContent, 'CC1001');
-  assert.match($('#panel .case-sub').textContent, /Mohamed Kamara/);
+  assert.equal($('#panel .case-title').textContent, 'Mohamed Kamara', 'the name first');
+  assert.match($('#panel .case-sub').textContent, /^CC1001$/);
   assert.equal($$('.main .srow').length, 2, 'My candidates is still under it');
   assert.equal($('.main .back-btn'), null, 'no arrow back: Close at the bottom closes it');
   const boxes = $$('.signlist input[type=checkbox]');
@@ -230,8 +230,8 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.deepEqual($$('#panel .card-head').map((x) => x.textContent), ['Procedures with a target', 'Procedures without a target']);
   assert.deepEqual(ptiles(), ['Appendicectomy1 case', 'Caesarean section1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'every procedure with a case, like the candidate sees it');
   await click(byText('#panel .btn', 'Set targets'), 100);
-  assert.match($('.sheet h3').textContent, /Targets for CC1001/);
-  assert.equal($('.sheet .targets-name').textContent, 'Mohamed Kamara', 'the name under the heading');
+  assert.match($('.sheet h3').textContent, /Targets for Mohamed Kamara/);
+  assert.equal($('.sheet .targets-name').textContent, 'CC1001', 'the candidate number under the heading');
   assert.equal($$('.sheet .trow').length, TARGET_PROCEDURES.length, 'every procedure that is offered');
   assert.equal($('.sheet .trow label').textContent, 'Inguinal hernia repair', 'those on the standard New case list first');
   await click(byText('.sheet .btn', 'Save'), 50);
@@ -298,7 +298,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
 
   // ---- remove a student under Manage students, Your students: a row each with Remove, which asks; access ends
   await click(byText('.tab', 'Manage candidates'), 500);
-  assert.deepEqual($$('.mine-list .addrow strong').map((e) => e.textContent).sort(), ['CC1001', 'CC1002'], 'your candidates');
+  assert.deepEqual($$('.mine-list .addrow strong').map((e) => e.textContent).sort(), ['CC1002', 'Mohamed Kamara'], 'your candidates');
   assert.equal($('.mine-list [aria-label="Remove CC1001"]').className, 'btn small danger', 'filled red');
   await click($('[aria-label="Remove CC1001"]'), 100);
   assert.match($('.sheet').textContent, /Remove CC1001\?/);
