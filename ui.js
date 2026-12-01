@@ -759,6 +759,16 @@ export function headedCard(title, ...body) {
   return h('section', { class: 'card headed' }, head, body);
 }
 
+// Candidates by batch (those who began in the same month: core.byBatch), a white card each with "Batch 1997-03" and
+// "Began March 1997" under it, the newest batch first; the candidate numbers made another way last, under "No batch".
+// list: the candidates to show (already narrowed by a search); row(c): one row (an <li>). An administrator's Overview
+// and a supervisor's My candidates (since 0.20.12). An empty array when the list is empty.
+export function batchCards(list, row) {
+  return core.byBatch(list).map((g) => headedCard(
+    g.batch ? { title: `Batch ${g.batch.id}`, note: `Began ${MONTH_LONG[g.batch.month - 1]} ${g.batch.year}` } : { title: 'No batch', note: 'Not year-month and a letter' },
+    h('ul', { class: 'list' }, g.list.map(row))));
+}
+
 // The heading of a card (.card-head), with an optional short grey note under it, on the left (since 0.20.11; no full
 // stop: "Set by CapaCare or your supervisor", "These supervisors can see your cases and sign them").
 export function cardHead(title, note = null) {

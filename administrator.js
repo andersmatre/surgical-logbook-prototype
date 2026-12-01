@@ -9,7 +9,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, timeAgo, fmtDateTime, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, openSheet, closeSheet, confirmSheet, saveBlob, fact, privacyFact, advancedCard,
-  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime,
+  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime, batchCards,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -200,7 +200,6 @@ function overviewView() {
     (pages[ad.overTab] || pages.students)());
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // Every candidate as a row, like a supervisor's My candidates, with a search: the candidate number, the name, how many
 // cases and the day of the last one, and on the right how many wait for a signature. Grouped by batch (those who
@@ -209,17 +208,13 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 // over time: the Graphs page.
 function studentsPart(s) {
   if (!s.students.length) return h('p', { class: 'muted' }, 'No candidates yet. Add them under "Manage users".');
-  const groups = core.byBatch(s.students);
   const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: ad.studentQuery, autocapitalize: 'characters', autocomplete: 'off' });
   const list = h('div', {});
   const drawList = () => {
     ad.studentQuery = input.value;
     const q = core.normCandidate(input.value);
     const hit = (st) => st.candidate.includes(q) || (st.name || '').toUpperCase().replace(/\s+/g, '').includes(q);
-    const cards = groups.map((g) => [g, g.list.filter(hit)]).filter(([, shown]) => shown.length)
-      .map(([g, shown]) => (g.batch
-        ? headedCard({ title: `Batch ${g.batch.id}`, note: `Began ${MONTHS[g.batch.month - 1]} ${g.batch.year}` }, h('ul', { class: 'list' }, shown.map(studentRow)))
-        : headedCard({ title: 'No batch', note: 'Not year-month and a letter' }, h('ul', { class: 'list' }, shown.map(studentRow)))));
+    const cards = batchCards(s.students.filter(hit), studentRow); // a card per batch (batchCards in ui.js)
     list.replaceChildren(...(cards.length ? cards : [h('p', { class: 'muted' }, 'No candidate matches. Check the name or the candidate number.')]));
   };
   input.addEventListener('input', drawList);

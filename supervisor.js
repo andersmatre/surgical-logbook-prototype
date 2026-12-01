@@ -10,7 +10,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, daysAgo, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, closeSheet, confirmSheet, caseRow, fact, privacyFact, advancedCard,
-  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard,
+  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard, batchCards,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -18,7 +18,7 @@ const ENDED = Symbol('session ended'); // the server ended the session; app.js s
 // Everything this screen remembers while it is open. Replaced on every new login.
 const sv = {
   token: null, tab: 'students',
-  students: null, candidates: null, query: '', myQuery: '', // query: the search on Manage students, Add; myQuery: on My students
+  students: null, candidates: null, query: '', myQuery: '', mineQuery: '', // query: the search on Manage students, Add; myQuery: on My students; mineQuery: on Manage students, Your candidates
   loading: false, error: '',
   detail: null, // { candidate, events, entries, selected:Set, loading, error }
   detailTab: 'sign', // on a student's page: 'sign', 'signed' or 'progress'
@@ -28,7 +28,7 @@ let ctx = null; // { root, session, version, onAuthError, onLogout, openChangePa
 export function mountSupervisor(c) {
   ctx = c;
   if (sv.token !== c.session.token) {
-    Object.assign(sv, { token: c.session.token, tab: 'students', students: null, candidates: null, query: '', myQuery: '', loading: false, error: '', detail: null, detailTab: 'sign' });
+    Object.assign(sv, { token: c.session.token, tab: 'students', students: null, candidates: null, query: '', myQuery: '', mineQuery: '', loading: false, error: '', detail: null, detailTab: 'sign' });
   }
   paint();
   watchVisibility();
@@ -199,27 +199,34 @@ function studentsView() {
       h('p', {}, 'Open "Manage candidates" and add the candidate numbers of the candidates you supervise. After that you can see their cases and sign them.'),
       h('button', { class: 'btn wide', onclick: () => goTab('manage') }, 'Add candidates'));
   } else {
-    // a search like the one on Manage students: candidate number or name; the list narrows while typing
+    // a search like the one on Manage students: candidate number or name; the list narrows while typing. Under it a
+    // white card per batch, the newest first, like an administrator's Overview (batchCards in ui.js, since 0.20.12)
     const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: sv.myQuery, autocapitalize: 'characters', autocomplete: 'off' });
-    const ul = h('ul', { class: 'list' });
+    const box = h('div', {});
+    const row = (s) => h('li', {},
+      h('button', { class: 'srow', onclick: () => { sv.detailTab = 'sign'; loadDetail(s.candidate); } },
+        h('span', { class: 'srow-main' },
+          accountLines(s.candidate, s.name),
+          h('span', { class: 'muted small' }, lastLogged(s))),
+        s.unsigned > 0 ? h('span', { class: 'tag warn' }, `${s.unsigned} to sign`) : s.entries ? h('span', { class: 'tag ok' }, 'All signed') : null));
     const drawList = () => {
       sv.myQuery = input.value;
-      const q = core.normCandidate(input.value);
-      const shown = list.filter((s) => s.candidate.includes(q) || (s.name || '').toUpperCase().replace(/\s+/g, '').includes(q));
-      ul.replaceChildren(...(shown.length ? shown.map((s) => h('li', {},
-        h('button', { class: 'srow', onclick: () => { sv.detailTab = 'sign'; loadDetail(s.candidate); } },
-          h('span', { class: 'srow-main' },
-            accountLines(s.candidate, s.name),
-            h('span', { class: 'muted small' }, lastLogged(s))),
-          s.unsigned > 0 ? h('span', { class: 'tag warn' }, `${s.unsigned} to sign`) : s.entries ? h('span', { class: 'tag ok' }, 'All signed') : null)))
+      const shown = list.filter(matches(input.value));
+      box.replaceChildren(...(shown.length ? batchCards(shown, row)
         : [h('p', { class: 'muted' }, 'None of your candidates match. Check the name or the candidate number.')]));
     };
     input.addEventListener('input', drawList);
     drawList();
-    content = [input, ul];
+    content = [input, box];
   }
   return h('section', {}, content); // no heading: the open tab at the top (My students) is the page's name
 }
+
+// The search on every list of candidates: the candidate number or the name, case and spaces ignored.
+const matches = (text) => {
+  const q = core.normCandidate(text);
+  return (c) => c.candidate.includes(q) || (c.name || '').toUpperCase().replace(/\s+/g, '').includes(q);
+};
 
 // "12 cases · last case logged 3 days ago" (the day the student logged it on their tablet), or just "No cases yet".
 const lastLogged = (s) => (s.entries ? `${cases(s.entries)} · last case logged ${daysAgo(s.last_logged)}` : 'No cases yet');
@@ -409,24 +416,34 @@ function manageView() {
     headedCard('Add candidates', addPart()));
 }
 
-// Your students, a row each like on Add students, with Remove on the right, filled red (it asks first).
+// Your students, a row each like on Add students, with Remove on the right, filled red (it asks first). A search at
+// the top, like Add candidates (since 0.20.12): the list narrows while typing.
 function removePart() {
   if (sv.students === null) return h('p', { class: 'muted' }, 'Loading…');
   const mine = sv.students;
   if (!mine.length) return h('p', { class: 'muted' }, 'None yet. Add them below.');
-  return [
-    h('div', { class: 'list mine-list' }, mine.map((c) => h('div', { class: 'addrow' },
-      h('span', { class: 'srow-main' }, accountLines(c.candidate, c.name),
-        h('span', { class: 'muted small' }, lastLogged(c))),
-      // filled red, as Add is filled blue
-      h('button', { class: 'btn small danger', type: 'button', 'aria-label': `Remove ${c.candidate}`, onclick: () => confirmRemove(c.candidate) }, 'Remove')))),
-  ];
+  const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: sv.mineQuery, autocapitalize: 'characters', autocomplete: 'off', 'aria-label': 'Search your candidates' });
+  const list = h('div', { class: 'list mine-list' });
+  const drawList = () => {
+    sv.mineQuery = input.value;
+    const shown = mine.filter(matches(input.value));
+    list.replaceChildren(...(shown.length
+      ? shown.map((c) => h('div', { class: 'addrow' },
+        h('span', { class: 'srow-main' }, accountLines(c.candidate, c.name),
+          h('span', { class: 'muted small' }, lastLogged(c))),
+        // filled red, as Add is filled blue
+        h('button', { class: 'btn small danger', type: 'button', 'aria-label': `Remove ${c.candidate}`, onclick: () => confirmRemove(c.candidate) }, 'Remove')))
+      : [h('p', { class: 'muted' }, 'None of your candidates match. Check the name or the candidate number.')]));
+  };
+  input.addEventListener('input', drawList);
+  drawList();
+  return [input, list];
 }
 
 function addPart() {
   const list = h('div', { class: 'list add-list' }); // the same list and rows as My students, with Add on the right
   const more = h('p', { class: 'muted small', hidden: true }); // "Showing 40 of 120", under the card
-  const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: sv.query, autocapitalize: 'characters', autocomplete: 'off' });
+  const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: sv.query, autocapitalize: 'characters', autocomplete: 'off', 'aria-label': 'Search candidates to add' });
   const drawList = () => {
     sv.query = input.value;
     more.hidden = true;

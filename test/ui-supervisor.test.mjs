@@ -97,25 +97,39 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.equal($('.main h2'), null, 'no heading: the open tab at the top is the name of the page');
   assert.match($('.manage').textContent, /None yet. Add them below./);
   assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['Mohamed Kamara', 'CC1002'], 'the name first, the number when there is none');
-  type($('.search'), 'cc1002');
+  const addSearch = () => $('[aria-label="Search candidates to add"]'); // Your candidates has a search of its own once it has someone
+  assert.equal($$('.manage .search').length, 1, 'no search on Your candidates while it is empty');
+  type(addSearch(), 'cc1002');
   assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1002']);
   await click(byText('.btn', 'Add', $('.add-list .addrow')));
   assert.match($('#toast').textContent, /CC1002 is now one of your candidates/);
   assert.doesNotMatch($('#toast').textContent, /null/);
   assert.doesNotMatch($('.main').textContent, /null|undefined/);
-  type($('.search'), '');
+  type(addSearch(), '');
   assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['Mohamed Kamara'], 'an added candidate leaves the list');
-  type($('.search'), 'zzz');
+  type(addSearch(), 'zzz');
   assert.match($('.add-list').textContent, /No match/);
-  type($('.search'), 'mohamed');
+  type(addSearch(), 'mohamed');
   assert.match($('.add-list .addrow').textContent, /^Mohamed Kamara\s*CC1001/, 'a candidate can be found by name');
   assert.match($('.add-list .addrow').textContent, /3 cases · last case logged (\d+ days ago|\d+ \w+)/, 'with how many cases and when the last was logged, like My candidates');
-  type($('.search'), '');
+  type(addSearch(), '');
   await click(byText('.btn', 'Add', $('.add-list .addrow')));
   assert.match($('.add-list').textContent, /Every candidate is already added/);
 
+  // Your candidates has a search too (since 0.20.12)
+  const mineSearch = $('[aria-label="Search your candidates"]');
+  assert.ok(mineSearch, 'a search on Your candidates');
+  type(mineSearch, 'mohamed');
+  assert.deepEqual($$('.mine-list .addrow strong').map((e) => e.textContent), ['Mohamed Kamara']);
+  type($('[aria-label="Search your candidates"]'), 'zzz');
+  assert.match($('.mine-list').textContent, /None of your candidates match/);
+  type($('[aria-label="Search your candidates"]'), '');
+  assert.equal($$('.mine-list .addrow').length, 2);
+
   // ---- my students: the one with entries waiting comes first
   await click(byText('.tab', 'My candidates'), 500);
+  // a card per batch, like an administrator's Overview: these candidate numbers are not year-month and a letter
+  assert.deepEqual($$('.main .card.headed .card-head').map((x) => x.textContent), ['No batch']);
   const rows = $$('.srow');
   assert.equal(rows.length, 2);
   assert.match(rows[0].textContent, /CC1001/);
