@@ -532,13 +532,12 @@ function detailView() {
         h('h3', { class: 'day-head' }, core.fmtWeek(w.week)),
         h('ul', { class: 'list' }, w.entries.map((e) => caseRow(e, { tags: signTag(e), who: name || d.candidate })))]) // whose case it is, first in its pop-up
       : none),
-    // the standard for every student, with what a supervisor changed ("Standard: N" where it differs)
-    // the cases per month and how much of the targets is reached, over time (overTime in ui.js)
-    time: () => overTime({ key: `candidate:${d.candidate}`, rows: d.entries, targets: core.targets(d.events, d.standard) }),
+    // the standard for every student, with what a supervisor changed ("Standard: N" where it differs). No "Over
+    // time" tab (removed in 0.20.4): the graphs are on the Graphs page.
     progress: () => procedureProgress(d.entries, d.events, { standard: d.standard, compare: true, note: 'Standard, or set by a supervisor', none: 'No targets yet. A supervisor sets them.' }),
   };
   // its own label: the switch on the Overview under the pop-up is drawn at the same time (segSwitch slides by label)
-  const tabs = segSwitch('What to show about the candidate', [['cases', 'Cases'], ['time', 'Over time'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });
+  const tabs = segSwitch('What to show about the candidate', [['cases', 'Cases'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });
   return {
     head: head(tabs, h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed, 'signed'), stat(d.entries.length - signed, 'to sign'))),
     body: (pages[ad.detailTab] || pages.cases)(),
@@ -649,7 +648,7 @@ async function act(id, fn, done, { reopen = true } = {}) {
 
 // One account in a pop-up, laid out like the case pop-up and the pop-up for a new case: a heading that stays at the
 // top (the id, the kind of account and the name, a tag on the right like in the list), grey boxes with a row per
-// fact and a round button on the right for what can be done to it (like the hospital and date when logging), the
+// fact and an outlined button on the right for what can be done to it (like the hospital and date when logging), the
 // people who are linked to it as rows in a grey box, and Close at the bottom. Erasing is a quiet red link at the
 // bottom, like "Delete this case", and only for a disabled account: two separate steps, so nobody deletes by accident.
 function openUser(id) {

@@ -623,7 +623,7 @@ function barChart(months, vals) {
   });
 }
 
-function lineChart(months, shares) {
+function lineChart(months, shares, label = (i) => (shares[i] === null ? `${monthName(months[i])}: not yet` : `${monthName(months[i])}: ${pct(shares[i])} of the targets`)) {
   const known = shares.map((s, i) => [s, i]).filter(([s]) => s !== null);
   const x = (i) => ((i + 0.5) / months.length) * 100;
   const last = known[known.length - 1];
@@ -637,13 +637,34 @@ function lineChart(months, shares) {
   svg.append(line);
   return chartFrame({
     months, ticks: [0, 0.5, 1], fmt: pct,
-    label: (i) => (shares[i] === null ? `${monthName(months[i])}: not yet` : `${monthName(months[i])}: ${pct(shares[i])} of the targets`),
+    label,
     tipAt: (i) => shares[i] || 0,
     marks: [svg,
       ...known.map(([s, i]) => h('span', { class: 'chart-dot', style: `left:${x(i)}%;bottom:${s * 100}%` })),
       // the value at the end of the line, the only number written on the chart
       last ? h('span', { class: `chart-end${last[1] > months.length - 3 ? ' end' : ''}`, style: `left:${x(last[1])}%;bottom:${last[0] * 100}%` }, pct(last[0])) : null],
   });
+}
+
+// The candidate's own graph, at the top of Progress (since 0.20.5): how much of the targets is reached, month by month
+// over the last 12 months. Only cases that count towards a target (performed, each procedure up to its target), so the
+// line only goes up: a quiet month makes it flat, never lower. Above it the share in big, "N of M target cases" and,
+// when there is any, "+N this month". No choices: one number and one line. null without targets.
+export function progressChart(entries, targets) {
+  const months = core.chartMonths('last12');
+  const t = core.targetCount(entries, targets, months);
+  if (!t) return null;
+  const now = t.done[t.done.length - 1];
+  const gained = now - t.done[t.done.length - 2];
+  const shares = t.done.map((n) => (n === null ? null : n / t.goal));
+  // the rule under the heading, where they look (cardHead)
+  return headedCard({ title: 'Towards your targets', note: 'Only supervised or independent cases count towards your targets' },
+    h('div', { class: 'goal-top' },
+      h('strong', { class: 'goal-pct' }, pct(now / t.goal)),
+      h('div', { class: 'goal-text' },
+        h('span', { class: 'goal-count' }, `${now} of ${t.goal} target cases done`),
+        gained > 0 ? h('span', { class: 'goal-gain' }, `+${gained} this month`) : null)),
+    lineChart(months, shares, (i) => `${monthName(months[i])}: ${t.done[i]} of ${t.goal} (${pct(shares[i])})`));
 }
 
 // What a graph counts, chosen with the filter buttons above it, kept per graph (key) while the app is open, so a new
@@ -714,12 +735,6 @@ export function overTime({ key, rows, targets = null, before = [] }) {
       shares ? headedCard({ title: 'Towards the targets', note: 'Each procedure counts up to its target' },
         lineChart(months, shares),
         h('p', { class: 'chart-sum' }, lastShare === undefined ? 'Not started yet.' : `${pct(lastShare)} of the targets reached${period === 'last12' ? '' : ` by the end of ${period}`}.`)) : null,
-      // the same numbers without the chart: for reading out, and for those who prefer numbers
-      foldCard(`numbers:${key}`, 'The numbers', 'Every month as a list',
-        // the newest month first, like History
-        h('ul', { class: 'list chart-numbers' }, months.map((m, i) => h('li', {},
-          h('span', {}, monthName(m)),
-          h('span', { class: 'muted' }, [`${cases(vals[i].total)} · ${vals[i].performed} performed`, shares && shares[i] !== null ? ` · ${pct(shares[i])} of the targets` : ''].join('')))).reverse())),
     ].filter(Boolean));
   };
   draw();
@@ -737,15 +752,15 @@ const targetOrder = (ids) => {
 // case (Operations, Deliveries), Progress, Manage students, an administrator's lists, Files. The rows (a .list,
 // .prows.group or .proc-list) fill the card from edge to edge under it, with a thin line between them. The weeks in
 // History are not parts but dividers of one list: they keep their small grey heading above the card (.day-head).
-// title can be { title, note }: a short grey note on the right of the heading, on the same line ("Set by your
-// supervisor." on Progress); on a narrow screen it goes under it.
+// title can be { title, note }: a short grey note under the heading, on the left ("Set by CapaCare or your
+// supervisor" on Progress).
 export function headedCard(title, ...body) {
   const head = typeof title === 'object' && title ? cardHead(title.title, title.note) : cardHead(title);
   return h('section', { class: 'card headed' }, head, body);
 }
 
-// The heading of a card (.card-head), with an optional short grey note on the right on the same line (no full stop:
-// "Set by your supervisor", "These supervisors can see your cases and sign them"); on a narrow screen it goes under.
+// The heading of a card (.card-head), with an optional short grey note under it, on the left (since 0.20.11; no full
+// stop: "Set by CapaCare or your supervisor", "These supervisors can see your cases and sign them").
 export function cardHead(title, note = null) {
   return note
     ? h('div', { class: 'card-head-row' }, h('h3', { class: 'card-head' }, title), h('span', { class: 'muted small card-head-note' }, note))
@@ -759,6 +774,10 @@ export function cardHead(title, note = null) {
 // administrator), which core.targets combines with what a supervisor changed. compare (a supervisor's and an
 // administrator's page of a student): where the student's target differs from the standard, "Standard: N" (or
 // "Standard: none") at the end of the grey line, so what is different for this student is easy to see.
+// Every role on the grey line of a procedure (since 0.20.4): observed, assisted, supervised and independent (the
+// last two together are "performed", the number that counts towards a target).
+const everyRole = (p) => `Observed ${p.observing} · Assisted ${p.assisting} · Supervised ${p.supervised} · Independent ${p.independent}`;
+
 export function procedureProgress(entries, events, { note, none, standard = {}, compare = false }) {
   const std = standard || {};
   const prog = core.progress(entries);
@@ -769,8 +788,10 @@ export function procedureProgress(entries, events, { note, none, standard = {}, 
   const differs = (id) => compare && Object.keys(std).length > 0 && (targets[id] || 0) !== (std[id] || 0);
   const stdNote = (id) => (differs(id) ? [' · ', h('span', { class: 'std-diff' }, `Standard: ${std[id] || 'none'}`)] : null);
   const targetTile = (id) => {
-    const p = prog[id] || { performed: 0, assisting: 0, observing: 0 };
-    return procTile(procName(id), `${p.performed} / ${targets[id]}`, [`Observed ${p.observing} · Assisted ${p.assisting}`, stdNote(id)], { done: p.performed, of: targets[id] });
+    const p = prog[id] || { performed: 0, assisting: 0, observing: 0, supervised: 0, independent: 0 };
+    // every role on one line, like the procedures without a target (0.20.6 to 0.20.9: "Counts" and "Doesn't count" on
+    // two lines; the rule is now beside the heading of the graph)
+    return procTile(procName(id), `${p.performed} / ${targets[id]}`, [everyRole(p), stdNote(id)], { done: p.performed, of: targets[id] });
   };
   return [
     withTarget.length // "Set by your supervisor" on the right of the heading; "No targets yet" under it, as the card's content
@@ -778,7 +799,7 @@ export function procedureProgress(entries, events, { note, none, standard = {}, 
       : headedCard('Procedures with a target', h('p', { class: 'muted small prog-note' }, none)),
     others.length
       ? headedCard('Procedures without a target',
-        h('div', { class: 'prows group' }, others.map(([id, p]) => procTile(procName(id), cases(p.total), [`Observed ${p.observing} · Assisted ${p.assisting} · Performed ${p.performed}`, stdNote(id)], null, 'mid')))) // 'mid': "3 cases" on the right, in the middle of the row's height, like on the administrator's Overview
+        h('div', { class: 'prows group' }, others.map(([id, p]) => procTile(procName(id), cases(p.total), [everyRole(p), stdNote(id)], null, 'mid')))) // 'mid': "3 cases" on the right, in the middle of the row's height, like on the administrator's Overview
       : null,
   ];
 }

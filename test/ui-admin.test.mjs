@@ -211,7 +211,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.tab.on').textContent, 'Overview', 'opened from Overview');
   assert.ok(byText('.main .srow', 'CC1001'), 'the list is still under it');
   assert.deepEqual($$('#panel .stat').map((e) => [...e.children].map((c) => c.textContent).join(' ')), ['2 cases', '0 signed', '2 to sign']);
-  assert.deepEqual($$('#panel .log-parts .ctab').map((b) => b.textContent), ['Cases', 'Over time', 'Progress']);
+  assert.deepEqual($$('#panel .log-parts .ctab').map((b) => b.textContent), ['Cases', 'Progress'], 'no Over time: the graphs are on the Graphs page');
   assert.ok($('#panel .day-head'), 'a heading per week');
   const caseRows = $$('#panel .entry.tap');
   assert.equal(caseRows.length, 2);
@@ -246,7 +246,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.main h2'), null, 'no heading: the open tab at the top is the name of the page');
   assert.ok(byText('.users-head .btn', 'Add users'), '"Add users" stays at the top');
   // "Standard targets" beside it: the same pop-up as a supervisor's targets, for every student
-  assert.deepEqual($$('.users-head .btn').map((b) => b.textContent), ['Add users', 'Standard targets'], '"Add users" on top, "Standard targets" under it');
+  assert.deepEqual($$('.users-head .btn').map((b) => b.textContent), ['Add users', 'Standard targets'], '"Add users" first, "Standard targets" beside it');
   await click(byText('.users-head .btn', 'Standard targets'), 200);
   assert.equal($('.sheet h3').textContent, 'Standard targets');
   assert.equal($('.sheet .targets-name').textContent, 'For every candidate');

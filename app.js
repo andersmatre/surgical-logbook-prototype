@@ -11,7 +11,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, timeAgo, stat, cases, initUi, appShell, pageScroll, setPageScroll, toast, hideToast, openSheet, closeSheet, closeAllSheets, openCase, confirmOver, confirmSheet, scrollHint, passwordForm, openPrivacy, fact, privacyFact, advancedCard,
-  procedureProgress, filterButton, openFilterSheet, signTag, popMenu, closePanel, headedCard, cardHead,
+  procedureProgress, progressChart, filterButton, openFilterSheet, signTag, popMenu, closePanel, headedCard, cardHead,
 } from './ui.js';
 import { mountSupervisor } from './supervisor.js';
 import { mountAdministrator } from './administrator.js';
@@ -784,13 +784,15 @@ function questions(fields, parts, initial) {
 function progressTab() {
   const total = state.entries.length;
   const signed = state.entries.filter((e) => e.sign).length;
-  const wk = core.weekEntries(state.entries).length; // Monday to Sunday, like "This week" in History
-  // A white tile per procedure, like the procedures on the New case tab (procedureProgress in ui.js, which an
-  // administrator's page of one student shows too). Targets are the standard for every student (an administrator
-  // sets them), with what a supervisor changed for this student; both come with the sync.
+  // On top two numbers (no "this week" since 0.20.5; on top since 0.20.8), then the graph of how much of the targets
+  // is reached (progressChart in ui.js, since 0.20.5; nothing without targets), then a white tile per procedure, like
+  // the procedures on the New case tab (procedureProgress in ui.js, which an administrator's page of one student shows too). Targets are
+  // the standard for every student (an administrator sets them), with what a supervisor changed for this student; both
+  // come with the sync.
   return h('section', {},
-    h('div', { class: 'stats' },
-      stat(total, 'cases'), stat(signed, 'signed'), stat(wk, 'this week')),
+    h('div', { class: 'stats two' },
+      stat(total, 'cases'), stat(signed, 'signed')),
+    progressChart(state.entries, core.targets(state.events, state.meta.standard_targets)),
     procedureProgress(state.entries, state.events, {
       standard: state.meta.standard_targets, note: 'Set by CapaCare or your supervisor', none: 'No targets yet. Your supervisor sets them.',
     }));

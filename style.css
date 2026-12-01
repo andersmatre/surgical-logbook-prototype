@@ -10,7 +10,7 @@
   --warn-bg: #FAEEDA; --warn-ink: #633806; --ok-bg: #EAF3DE; --ok-ink: #27500A;
   --danger: #A32D2D; --danger-bg: #FCEBEB;
   --danger-hover: #8E2626; --danger-press: #761E1E;
-  --radius: 14px;
+  --radius: 14px; /* every button has these corners (Cancel, Change, the sync status, a choice ...), only the small round icon buttons (back arrow, ?, ×) are circles */
   --outline: 1.5px;
   --field-line: #a9a69b; /* the grey outline of a field to type in (a number, a search, a password): darker than --line, so it does not disappear on a white card */ /* the border of every outlined button (Cancel, Close, Change, the back arrow, the filters ...); solid buttons have none */
 }
@@ -43,7 +43,7 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
 .brand { display: flex; flex-direction: column; min-width: 0; }
 .who { font-size: 14px; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip {
-  border: 0; border-radius: 999px; padding: 10px 16px; min-height: 44px; font-weight: 600; white-space: nowrap;
+  border: 0; border-radius: var(--radius); padding: 10px 16px; min-height: 44px; font-weight: 600; white-space: nowrap;
 }
 .chip.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
@@ -105,8 +105,9 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
 /* A supervisor's student page: one line at the top with a round arrow back, the candidate number and the name under
    it, and "Remove student" on the right (a little smaller than other buttons, so it all fits on a phone). */
 .detail-head { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
-.users-head { display: grid; gap: 10px; margin-bottom: 16px; } /* Manage users: "Add users", "Standard targets" under it, as wide as the page (since 0.20.0) */
-.users-head > .btn.ghost.page-btn { margin: 0; } /* the gap between them is the grid's */
+.users-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; } /* Manage users: "Add users" and "Standard targets" side by side, each half the page (since 0.20.2) */
+@media (max-width: 380px) { .users-head { grid-template-columns: 1fr; } } /* a very narrow phone: one under the other */
+.users-head > .btn.ghost.page-btn.wide { margin: 0; padding: 12px; white-space: nowrap; } /* the gap between them is the grid's; one line each, so both are as high as "View graphs" (56 px); .wide too, so it beats ".btn.wide + .btn.wide" (a margin on top made "Standard targets" 12 px lower) */
 .detail-title { flex: 1; min-width: 0; }
 .detail-title h2 { margin: 0; }
 .detail-title .detail-name { margin: 0; }
@@ -274,7 +275,7 @@ html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the wi
 /* The label small and grey, the value under it in plain text: the value is what matters. */
 .fact-text span { font-size: 15px; color: var(--muted); }
 .fact-text strong { font-weight: 400; }
-.change { flex: none; min-height: 48px; padding: 8px 18px; border-radius: 999px; border: var(--outline) solid var(--main); background: var(--card); color: var(--main-dark); font-weight: 500; }
+.change { flex: none; min-height: 48px; padding: 8px 18px; border-radius: var(--radius); border: var(--outline) solid var(--main); background: var(--card); color: var(--main-dark); font-weight: 500; }
 /* Choices (the role, details, follow-up): white buttons, two per row (three short ones in one row: .three), all the
    same size. The chosen one is filled with the main colour, so what is chosen is the only colour in the form.
    The role buttons (.wide) have a hint under the label. */
@@ -283,7 +284,7 @@ html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the wi
 /* An Apgar score: 0 to 10, a small button each, all on one line (a tablet has room: about 45 px each). On a narrow
    screen (a phone) they would be too small to tap, so they go on two lines, 0-5 and 6-10. */
 .choices.scale { grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
-.choices.scale .choice { min-height: 48px; padding: 0; border-radius: 10px; }
+.choices.scale .choice { min-height: 48px; padding: 0; }
 @media (max-width: 600px) { .choices.scale { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } }
 .choice {
   min-width: 0; min-height: 52px; padding: 8px 12px; border: var(--outline) solid var(--main); border-radius: var(--radius); background: #fff; /* outlined in blue like every button that can be tapped (since 0.17.1: a grey line was too faint in the white cards); chosen: solid blue */
@@ -324,7 +325,7 @@ input[type=text], .setup-form input[type=password] { width: 100%; min-height: 52
 /* A group heading in the list of all operations. */
 .plist-group { margin: 12px 0 0; color: var(--main-dark); }
 .plist-group:first-child { margin-top: 0; }
-.row-btn { text-align: left; min-height: 56px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--name); font-weight: 475; } /* a name (an operation, a hospital, a person): like the names in lists */
+.row-btn { text-align: left; min-height: 56px; padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: #fff; color: var(--name); font-weight: 475; } /* a name (an operation, a hospital, a person): like the names in lists */
 /* All operations: a heading's kinds are moved in a little under it, joined to it like the files of a folder: a thin grey
    line runs down from the heading (11px in, past its rounded corner) through the gaps (.plist's 8px and the 1px
    border: top -9px) and gives off a branch to each kind; it ends at the branch of the last one (.last, set in
@@ -352,6 +353,7 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; border: 1px solid var(--line); }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
 .stats.four { grid-template-columns: repeat(4, 1fr); }
+.stats.two { grid-template-columns: repeat(2, 1fr); } /* the candidate's Progress: cases and signed (since 0.20.5) */
 @media (max-width: 520px) { .stats.four { grid-template-columns: repeat(2, 1fr); } }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; text-align: center; display: flex; flex-direction: column; }
 .stat strong { font-size: 30px; color: var(--main-dark); }
@@ -612,7 +614,7 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .t-main { display: flex; flex-direction: column; }
 .t-main span { font-size: 14px; opacity: .85; }
-.t-act { background: none; border: var(--outline) solid #fff; color: #fff; border-radius: 10px; padding: 8px 16px; min-height: 44px; font-weight: 600; }
+.t-act { background: none; border: var(--outline) solid #fff; color: #fff; border-radius: var(--radius); padding: 8px 16px; min-height: 44px; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 :focus-visible { outline: 3px solid #378ADD; outline-offset: 2px; }
@@ -725,9 +727,9 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
    lines between them; a line of text (a note, "Loading…", "None yet") and a search sit inside with the card's room */
 .card.headed { padding: 0; overflow: hidden; margin-bottom: 20px; }
 .card.headed > .card-head { margin: 0; padding: 14px 16px 10px; }
-.card-head-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.card-head-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .card-head-row > .card-head { margin: 0; }
-.card-head-note { flex: none; } /* "Set by your supervisor.": small and grey on the right of the heading, under it when there is no room */
+/* "Set by CapaCare or your supervisor": small and grey under the heading, on the left (since 0.20.11; before that on the right) */
 .card.headed > p { margin: 0; padding: 0 16px 12px; }
 .card.headed > .search { display: block; width: calc(100% - 32px); margin: 0 16px 12px; }
 .card.headed > .list, .card.headed > .prows.group, .card.headed > .proc-list { margin: 0; border: 0; border-radius: 0; background: none; }
@@ -825,4 +827,10 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .chart-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--main); box-shadow: 0 0 0 2px var(--card); transform: translate(-50%, 50%); pointer-events: none; }
 .chart-end { position: absolute; transform: translate(-50%, -10px); font-size: 14px; font-weight: 600; color: var(--ink); pointer-events: none; white-space: nowrap; }
 .chart-end.end { transform: translate(-100%, -10px); }
-.chart-numbers > li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; font-size: 16px; }
+/* The candidate's own graph at the top of Progress (progressChart in ui.js, since 0.20.5): the share in big, and next
+   to it how many target cases are done and what this month added (in green: a small win). */
+.goal-top { display: flex; align-items: center; gap: 16px; padding: 12px 16px 0; }
+.goal-pct { font-size: 40px; line-height: 1.1; font-weight: 600; color: var(--main-dark); font-variant-numeric: tabular-nums; }
+.goal-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.goal-count { color: var(--ink); }
+.goal-gain { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok-ink); font-size: 15px; font-weight: 500; }

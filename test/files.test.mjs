@@ -68,6 +68,26 @@ test('no grey line above Cancel and Save in a pop-up', () => {
   assert.doesNotMatch(/\n\.sheet-foot \{[^}]*\}/.exec(read('style.css'))[0], /border/, 'the fade under the arrow already shows where the content ends');
 });
 
+test('every button has the same corners as Cancel: no pill-shaped buttons', () => {
+  const css = read('style.css');
+  for (const cls of ['btn', 'change', 'chip', 'row-btn', 't-act', 'choice', 'filter']) {
+    const rule = new RegExp(`\\n\\.${cls} \\{[^}]*\\}`).exec(css);
+    assert.ok(rule, `.${cls} has a rule`);
+    assert.match(rule[0], /border-radius: var\(--radius\)/, `.${cls} uses --radius like Cancel`);
+  }
+  assert.doesNotMatch(css, /\.choices\.scale \.choice \{[^}]*border-radius/, 'the Apgar buttons keep the corners of the other choices');
+});
+
+test('a grey note under a card heading, on the left, not on the right of it', () => {
+  const row = /\n\.card-head-row \{[^}]*\}/.exec(read('style.css'))[0];
+  assert.match(row, /flex-direction: column/);
+  assert.match(row, /align-items: flex-start/);
+});
+
+test('"Add users" and "Standard targets" are side by side on Manage users', () => {
+  assert.match(/\n\.users-head \{[^}]*\}/.exec(read('style.css'))[0], /grid-template-columns: 1fr 1fr/);
+});
+
 test('pressing a procedure on New case does not colour the line between the rows', () => {
   const css = read('style.css');
   const pressed = [...css.matchAll(/(?:^|\n)([^\n{}]*\.proc:active[^{]*)\{([^}]*)\}/g)];

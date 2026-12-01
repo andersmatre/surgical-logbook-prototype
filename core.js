@@ -315,17 +315,28 @@ export function chartPeriods(counts, today = localDateISO()) {
 // counted only up to its target, so many of one cannot make up for none of another. Today's targets for every month
 // (the targets in force then are not kept). null when there are no targets.
 export function targetShare(rows, targets, months, today = localDateISO()) {
+  const t = targetCount(rows, targets, months, today);
+  return t && t.done.map((n) => (n === null ? null : n / t.goal));
+}
+
+// The same as cases: { goal, done }, goal the sum of the targets, done[i] how many of those cases were done by the end
+// of month i (each procedure counted only up to its target; null for a month still to come). It only goes up. null
+// when there are no targets. The candidate's Progress (progressChart in ui.js, since 0.20.5).
+export function targetCount(rows, targets, months, today = localDateISO()) {
   const goal = Object.values(targets || {}).reduce((n, t) => n + t, 0);
   if (!goal) return null;
   const done = rows.filter((e) => performedRole(e.role) && targets[e.procedure] && monthOf(e))
     .map((e) => [monthOf(e), e.procedure, countOf(e)]);
   const now = today.slice(0, 7);
-  return months.map((m) => {
-    if (m > now) return null;
-    const count = {};
-    for (const [month, id, n] of done) if (month <= m) count[id] = (count[id] || 0) + n;
-    return Object.entries(targets).reduce((n, [id, t]) => n + Math.min(count[id] || 0, t), 0) / goal;
-  });
+  return {
+    goal,
+    done: months.map((m) => {
+      if (m > now) return null;
+      const count = {};
+      for (const [month, id, n] of done) if (month <= m) count[id] = (count[id] || 0) + n;
+      return Object.entries(targets).reduce((n, [id, t]) => n + Math.min(count[id] || 0, t), 0);
+    }),
+  };
 }
 
 // The entries done this week, Monday to Sunday: the same week as "This week" in History.

@@ -235,6 +235,11 @@ test('over time: cases per month, the months a chart shows, the periods to choos
   const share = core.targetShare([...list, e('2026-02-01', 'supervised'), e('2026-02-02', 'supervised')], { cs: 2, appendectomy: 2 }, core.chartMonths('2026'), '2026-04-10');
   assert.deepEqual(share.slice(0, 5), [0.5, 0.75, 0.75, 0.75, null], 'by the end of each month; a month to come: null');
   assert.equal(core.targetShare(list, {}, core.chartMonths('2026')), null, 'no targets: no line');
+  // the same as cases, for the candidate's own graph: 2 of 4 target cases, then 3, and it never goes down
+  const count = core.targetCount([...list, e('2026-02-01', 'supervised'), e('2026-02-02', 'supervised')], { cs: 2, appendectomy: 2 }, core.chartMonths('2026'), '2026-04-10');
+  assert.equal(count.goal, 4);
+  assert.deepEqual(count.done.slice(0, 5), [2, 3, 3, 3, null]);
+  assert.equal(core.targetCount(list, {}, core.chartMonths('2026')), null);
 });
 
 test('the procedure list: ids are valid and unique, every group and Log-tab button exists, roles are worded per procedure', async () => {

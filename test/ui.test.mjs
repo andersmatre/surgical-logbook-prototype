@@ -327,6 +327,8 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   await click(byText('.tab', 'Progress'));
   assert.match($('.stats').textContent, /3\s*cases/);
   assert.match($('.stats').textContent, /3\s*signed/);
+  assert.doesNotMatch($('.stats').textContent, /this week/, 'two numbers only: no "this week" (since 0.20.5)');
+  assert.equal($('.goal-top'), null, 'no targets: no graph');
   assert.doesNotMatch(document.body.textContent, /WhatsApp|Weekly summary/);
   // no targets yet: it says so, and every procedure with a case is listed with how many
   const ptiles = () => $$('.ptile').map((t) => t.querySelector('.prow-top').textContent);
@@ -338,7 +340,12 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.deepEqual((await post('/api/sup/targets', sup, { candidate: 'CC1234', targets: { cs: 30 } })).changed, ['cs']);
   await comeBack();
   await click(byText('.tab', 'Progress'));
-  assert.deepEqual(titles(), ['Procedures with a target', 'Procedures without a target']);
+  assert.deepEqual(titles(), ['Towards your targets', 'Procedures with a target', 'Procedures without a target'], 'the graph on top once there is a target');
+  assert.equal($('.goal-pct').textContent, '3%', 'one caesarean of 30');
+  assert.equal($('.page section').firstElementChild.className, 'stats two', 'cases and signed on top, above the graph');
+  assert.equal($('.goal-count').textContent, '1 of 30 target cases done');
+  assert.equal($('.card-head-note').textContent, 'Only supervised or independent cases count towards your targets', 'the rule under the heading');
+  assert.equal($$('.page .chart-col').length, 12, 'the last 12 months');
   assert.match($('.page').textContent, /Set by CapaCare or your supervisor/);
   assert.deepEqual(ptiles(), ['Caesarean section1 / 30', 'Appendicectomy1 case', 'Scrotal hydrocele1 case'], 'the one with a target on top; the others under it, without it');
   assert.match($('.ptile').textContent, /Observed 0 · Assisted 0/);
