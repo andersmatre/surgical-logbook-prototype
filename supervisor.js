@@ -470,7 +470,7 @@ function moreView() {
   return h('section', { class: 'more-tab' },
     h('div', { class: 'card' }, h('h3', { class: 'card-head' }, 'Account'), // the heading inside, like every part of a page
       h('div', { class: 'facts plain' },
-        fact('Candidate number', ctx.session.candidate),
+        fact('Supervisor number', ctx.session.candidate),
         fact('Name shown to students', ctx.session.name || ctx.session.candidate)),
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost', onclick: ctx.openChangePassword }, 'Change password'),
@@ -480,7 +480,7 @@ function moreView() {
 
 function confirmLogout() {
   confirmSheet({
-    title: 'Log out?', text: 'You will need your candidate number and password to log in again.',
+    title: 'Log out?', text: 'You will need your supervisor number and password to log in again.',
     action: 'Log out', danger: true, onAction: ctx.onLogout,
   });
 }

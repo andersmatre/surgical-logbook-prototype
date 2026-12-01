@@ -84,7 +84,7 @@ export async function seedDemo(db, { now = Date.now() } = {}) {
   const one = addEntries(db, 'CC1001', 60, 1001, now);
   signEntries(db, sup, 'CC1001', one.slice(0, 35), nowIso); // the oldest ones are signed
   for (const id of one.slice(50, 53)) voidEntry(db, 'CC1001', id, now); // a few deleted (not signed ones)
-  setTargets(db, sup, 'CC1001', { cs: 30, ing_hernia: 20, appendectomy: 10, laparotomy: 10 }, nowIso); // targets set by the supervisor
+  setTargets(db, sup, 'CC1001', { cs: 30, ing_hernia: 20, appendectomy: 10, lap_typhoid_perf: 10 }, nowIso); // targets set by the supervisor
 
   const two = addEntries(db, 'CC1002', 8, 1002, now);
   signEntries(db, sup, 'CC1002', two.slice(0, 3), nowIso);

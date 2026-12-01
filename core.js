@@ -166,6 +166,13 @@ export async function voidEntry(targetId) {
   return addEvent({ id: newId(), type: 'void', ts: new Date().toISOString(), target: targetId });
 }
 
+// The student's own Operations list on the New case tab: procedure and heading ids, in order (null: back to the
+// standard list, "Reset" under More). An event like any other, so it works offline and comes back on another tablet;
+// the newest one counts (homeChoice).
+export async function setHome(items) {
+  return addEvent({ id: newId(), type: 'home', ts: new Date().toISOString(), items });
+}
+
 // Signatures are not written here: a supervisor signs on the server, and the signature
 // arrives with the next sync as a 'sign' event.
 
@@ -204,6 +211,15 @@ export function derive(events) {
       return { ...e, sign: signs.get(e.id) || null, followups: fu, outcome: shownAnswers(FOLLOWUP_FIELDS, Object.assign({}, ...fu.map((f) => f.answers || {}))) };
     })
     .sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
+}
+
+// The student's own Operations list from the newest 'home' event (by the tablet's clock; with two tablets the
+// later change wins): a list of ids, or null for the standard list (none chosen, or reset). config.homeList turns it
+// into the rows.
+export function homeChoice(events) {
+  let latest = null;
+  for (const e of events) if (e.type === 'home' && (!latest || e.ts >= latest.ts)) latest = e;
+  return latest && Array.isArray(latest.items) ? latest.items : null;
 }
 
 // Whole days from one date ('YYYY-MM-DD') to another.

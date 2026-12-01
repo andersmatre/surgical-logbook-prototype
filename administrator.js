@@ -4,7 +4,7 @@
 // Plain JavaScript, no build step. Needs internet; nothing is stored on the tablet.
 // app.js decides when to show this (the logged-in account has the role "admin").
 
-import { procName, findProcedure, LOG_SURGERY } from './config.js';
+import { procName, findProcedure } from './config.js';
 import * as core from './core.js';
 import * as api from './api.js';
 import {
@@ -155,9 +155,9 @@ function switcher(key, tabs, label) {
 
 const people = (n) => `${n} ${n === 1 ? 'student' : 'students'}`;
 // Surgeries and Deliveries like the two lists of a new case: a delivery is a way of giving birth (delivery: true in
-// config.js), everything else is a surgery; a caesarean is in both (it is on the Surgery list of a new case too).
+// config.js), everything else is a surgery; a caesarean is in both (the most common operation).
 const isDelivery = (id) => !!findProcedure(id)?.delivery;
-const isSurgery = (id) => !isDelivery(id) || LOG_SURGERY.includes(id);
+const isSurgery = (id) => !isDelivery(id) || id === 'cs';
 
 // The numbers at the top, then three tabs: Students (a row each, tap for their page), and Procedures and Hospitals
 // (a tile each, the most cases first). The log of recent changes is under More.

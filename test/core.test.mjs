@@ -197,6 +197,15 @@ test('details are stored with the entry; follow-ups are added on top, newest ans
   assert.equal(m.followups, 3);
 });
 
+test('the student\'s own Operations list: the newest home event counts, null is the standard list', () => {
+  const home = (ts, items) => ({ id: `h-${ts}`, type: 'home', ts, items });
+  assert.equal(core.homeChoice([]), null, 'nothing chosen: the standard list');
+  assert.deepEqual(core.homeChoice([home('2026-12-01T10:00:00Z', ['lipoma']), home('2026-12-02T10:00:00Z', ['h_hernia', 'lipoma'])]), ['h_hernia', 'lipoma']);
+  assert.deepEqual(core.homeChoice([home('2026-12-02T10:00:00Z', ['dressing']), home('2026-12-01T10:00:00Z', ['lipoma'])]), ['dressing'], 'by time, not by order');
+  assert.equal(core.homeChoice([home('2026-12-01T10:00:00Z', ['lipoma']), home('2026-12-03T10:00:00Z', null)]), null, 'reset');
+  assert.deepEqual(core.derive([home('2026-12-01T10:00:00Z', ['lipoma'])]), [], 'not a case');
+});
+
 test('the procedure list: ids are valid and unique, every group and Log-tab button exists, roles are worded per procedure', async () => {
   const cfg = await import('../config.js');
   const ids = cfg.ALL_PROCEDURES.map((p) => p.id);
@@ -205,14 +214,38 @@ test('the procedure list: ids are valid and unique, every group and Log-tab butt
   const groups = new Set(cfg.PROCEDURE_GROUPS.map((g) => g.id));
   for (const p of cfg.PROCEDURES) assert.ok(p.group ? groups.has(p.group) : p.delivery, `${p.id} is an operation in a known group, or a delivery`);
   for (const g of groups) assert.ok(cfg.PROCEDURES.some((p) => p.group === g && p.id === `other_${g}`), `the group ${g} has an "Other"`);
-  for (const id of [...cfg.LOG_SURGERY, ...cfg.LOG_DELIVERIES]) {
+  for (const id of [...cfg.expandHeadings(cfg.HOME_DEFAULT), ...cfg.LOG_DELIVERIES]) {
     assert.ok(cfg.PROCEDURES.some((p) => p.id === id), `${id} is offered`);
   }
+  // the headings: ids that are never a procedure id, kinds that are offered operations, each kind under one heading
+  const kinds = cfg.PROCEDURE_HEADINGS.flatMap((x) => x.ids);
+  assert.equal(new Set(kinds).size, kinds.length, 'a kind is under one heading only');
+  for (const x of cfg.PROCEDURE_HEADINGS) {
+    assert.match(x.id, /^h_[a-z0-9_]{1,38}$/);
+    assert.equal(cfg.findProcedure(x.id), undefined, `${x.id} is not a procedure id`);
+    assert.ok(groups.has(x.group));
+    for (const id of x.ids) assert.equal(cfg.PROCEDURES.find((p) => p.id === id)?.group, x.group, `${id} is an offered operation in the heading's group`);
+  }
+  assert.deepEqual(cfg.HOME_DEFAULT.map((id) => (cfg.findHeading(id) || cfg.findProcedure(id)).name),
+    ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele'], 'the standard list from CapaCare');
+  // the student's own list: what can no longer be on it is left out, each once; null is the standard list
+  assert.deepEqual(cfg.homeList(null), cfg.HOME_DEFAULT);
+  assert.deepEqual(cfg.homeList(['lipoma', 'h_hernia', 'laparotomy', 'cs', 'normal_delivery', 'nonsense', 'lipoma']), ['lipoma', 'h_hernia'],
+    'not a retired procedure, not a delivery (always under Deliveries), not an unknown id');
+  assert.deepEqual(cfg.homeList([]), [], 'an empty list stays empty');
+  assert.ok(cfg.canBeHome('ing_hernia') && cfg.canBeHome('h_amputation') && !cfg.canBeHome('cs') && !cfg.canBeHome('breech_extraction'));
+  // renamed in 0.19 (the ids stay), and the plain laparotomy retired: old cases keep a name
+  assert.equal(cfg.procName('appendectomy'), 'Appendicectomy');
+  assert.equal(cfg.procName('cystectomy'), 'Removal of ovarian cyst');
+  assert.equal(cfg.procName('strang_hernia'), 'Laparotomy – strangulated hernia');
+  assert.equal(cfg.procName('laparotomy'), 'Laparotomy');
+  assert.ok(!cfg.PROCEDURES.some((p) => p.id === 'laparotomy'), 'no longer offered');
   // a target can be set for every procedure that is offered, each once, those on the New case tab first
   assert.deepEqual(cfg.TARGET_PROCEDURES.map((p) => p.id).sort(), cfg.PROCEDURES.map((p) => p.id).sort());
   assert.deepEqual(cfg.TARGET_PROCEDURES.slice(0, cfg.PROCEDURES_TOP.length), cfg.PROCEDURES_TOP);
-  for (const id of cfg.LOG_SURGERY) assert.ok(cfg.findProcedure(id).group, `${id} is an operation`);
+  for (const id of cfg.expandHeadings(cfg.HOME_DEFAULT)) assert.ok(cfg.findProcedure(id).group, `${id} is an operation`);
   for (const id of cfg.LOG_DELIVERIES) assert.ok(cfg.findProcedure(id).delivery, `${id} is a delivery`);
+  assert.ok(cfg.LOG_DELIVERIES.includes('breech_extraction') && cfg.findProcedure('breech_extraction').group, 'a breech extraction is a delivery and an operation');
   // The ids of the first list are kept, so entries made before still show a name.
   for (const id of ['cs', 'ing_hernia', 'abscess', 'placenta', 'burns', 'other']) assert.notEqual(cfg.procName(id), id);
 
@@ -260,28 +293,39 @@ test('the procedure list: ids are valid and unique, every group and Log-tab butt
   assert.equal(cfg.surgicalApgar({ blood_loss_ml: 1200, sapgar_map: '3', sapgar_hr: '4' }), 7);
   assert.equal(cfg.surgicalApgar({ sapgar_map: '3', sapgar_hr: '4' }), null);
   assert.ok(cfg.HOSPITALS.includes('Masanga Hospital') && cfg.HOSPITALS.includes('Bo Government Hospital'), 'names already stored on tablets are still in the list');
+  assert.ok(cfg.HOSPITALS.includes('34 Military Hospital') && cfg.HOSPITALS.includes('PCMH, Freetown'), 'renamed by CapaCare');
+  for (const gone of ['Dr. Boima', 'Lunsar Eye Hospital', 'Wilberforce Military Hospital', 'PCM Hospital, Freetown']) assert.ok(!cfg.HOSPITALS.includes(gone), `${gone} is not offered`);
+  assert.ok(cfg.HOSPITALS.includes('Serabu Eye Clinic'), 'only what CapaCare asked to remove is gone');
+  assert.equal(cfg.HOSPITALS.at(-1), 'Other');
 });
 
-test('the questions per procedure: small procedures, side and mesh, no sex where the procedure says it, complications at the birth', async () => {
+test('the questions per procedure: the same for every operation, technique and mesh, no sex where the procedure says it, complications at the birth', async () => {
   const cfg = await import('../config.js');
   const parts = (p) => Object.fromEntries(cfg.detailFieldsFor(p).map((x) => [x.title, x.ids]));
   // an operation: the patient, the operation and the Surgical Apgar
   assert.deepEqual(parts('appendectomy'), { Patient: ['sex', 'age_years'], Operation: ['urgency', 'anaesthesia', 'duration_min'], 'Surgical Apgar': ['sapgar_blood', 'sapgar_map', 'sapgar_hr'] });
-  // a small procedure: no operation time, no Surgical Apgar
-  assert.deepEqual(parts('dressing'), { Patient: ['sex', 'age_years'], Procedure: ['urgency', 'anaesthesia'] });
-  // side (and mesh) first under Operation, or Procedure
-  assert.deepEqual(parts('ing_hernia').Operation, ['side', 'mesh', 'urgency', 'anaesthesia', 'duration_min']);
-  assert.deepEqual(parts('strang_hernia').Operation, ['side', 'urgency', 'anaesthesia', 'duration_min']);
-  assert.deepEqual(parts('chest_tube').Procedure, ['side', 'urgency', 'anaesthesia']);
+  // a small procedure asks the same since 0.19 (operation time and Surgical Apgar too)
+  assert.deepEqual(parts('dressing'), parts('appendectomy'));
+  assert.ok(cfg.PROCEDURES.every((p) => !cfg.detailFieldsFor(p.id).some((x) => x.title === 'Procedure')), 'no "Procedure" part any more');
+  // the technique (inguinal only) and the mesh (every hernia) first under Operation; the side is no longer asked
+  assert.deepEqual(parts('ing_hernia').Operation, ['hernia_technique', 'mesh', 'urgency', 'anaesthesia', 'duration_min']);
+  for (const id of ['fem_hernia', 'umb_hernia', 'ventral_hernia', 'strang_hernia']) assert.deepEqual(parts(id).Operation, ['mesh', 'urgency', 'anaesthesia', 'duration_min'], id);
+  assert.deepEqual(parts('chest_tube').Operation, ['urgency', 'anaesthesia', 'duration_min']);
+  assert.ok(cfg.PROCEDURES.every((p) => !cfg.detailFieldsFor(p.id).some((x) => x.ids.includes('side'))), 'the side is no longer asked');
+  assert.ok(cfg.DETAIL_FIELDS.side.retired, 'but old cases still show it');
+  assert.deepEqual(cfg.DETAIL_FIELDS.hernia_technique.options.map((o) => o[1]), ['Bassini', 'Desarda', 'Moloney darn', 'Lichtenstein', 'Shouldice', 'Other']);
+  assert.equal(cfg.answerLabel(cfg.DETAIL_FIELDS, 'baby_presentation', 'cephalic'), 'Cephalic');
+  // a breech extraction asks about the mother and the baby, and the operation
+  assert.deepEqual(Object.keys(parts('breech_extraction')), ['Mother', 'Baby', 'Second baby', 'Third baby', 'Complications', 'Operation', 'Surgical Apgar']);
   // the sex is given: gynaecology and obstetrics (female), circumcision, orchidectomy, hydrocele (male)
   assert.deepEqual(parts('hysterectomy').Patient, ['age_years']);
-  assert.deepEqual(parts('induction'), { Patient: ['age_years'], Procedure: ['urgency', 'anaesthesia'] });
-  assert.deepEqual(parts('hydrocele'), { Patient: ['age_years'], Operation: ['side', 'urgency', 'anaesthesia', 'duration_min'], 'Surgical Apgar': ['sapgar_blood', 'sapgar_map', 'sapgar_hr'] });
+  assert.deepEqual(parts('induction'), { Patient: ['age_years'], Operation: ['urgency', 'anaesthesia', 'duration_min'], 'Surgical Apgar': ['sapgar_blood', 'sapgar_map', 'sapgar_hr'] });
+  assert.deepEqual(parts('hydrocele'), { Patient: ['age_years'], Operation: ['urgency', 'anaesthesia', 'duration_min'], 'Surgical Apgar': ['sapgar_blood', 'sapgar_map', 'sapgar_hr'] });
   // the complications at the birth: both can be answered; no shoulder dystocia at a caesarean
   assert.deepEqual(parts('normal_delivery').Complications, ['pph', 'shoulder_dystocia']);
   assert.deepEqual(parts('vacuum_delivery').Complications, ['pph', 'shoulder_dystocia']);
   assert.deepEqual(parts('cs').Complications, ['pph']);
-  for (const id of [...cfg.MINOR_PROCEDURES, ...cfg.ASK_SIDE, ...cfg.ASK_MESH, ...cfg.MALE_ONLY]) assert.ok(cfg.findProcedure(id), `${id} is a procedure`);
+  for (const id of [...cfg.ASK_TECHNIQUE, ...cfg.ASK_MESH, ...cfg.MALE_ONLY]) assert.ok(cfg.findProcedure(id), `${id} is a procedure`);
   // the old follow-up question is kept for old cases, marked as no longer asked
   assert.ok(cfg.FOLLOWUP_FIELDS.mat_complication.retired);
   for (const p of cfg.PROCEDURES) assert.ok(!cfg.followupFieldsFor(p.id).some((x) => x.ids.includes('mat_complication')), `${p.id}: not in the follow-up any more`);

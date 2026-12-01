@@ -45,7 +45,7 @@ async function studentWithEntries(candidate, procedures) {
   await post('/api/sync', token, { events, cursor: 0 });
   return token;
 }
-const s1 = await studentWithEntries('CC1001', ['cs', 'appendectomy', 'laparotomy']);
+const s1 = await studentWithEntries('CC1001', ['cs', 'appendectomy', 'lap_other']);
 await studentWithEntries('CC1002', ['cs']);
 await addUser(server.db, 'sup-anna', 'sup-initial-1', { role: 'supervisor', name: 'Dr Anna Kamara' });
 
@@ -68,8 +68,8 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   await init();
   await wait();
 
-  // ---- a supervisor logs in with a candidate number too (one word for every account), then the forced password change
-  assert.match($('label[for="cand"]').textContent, /^Candidate number$/);
+  // ---- a supervisor logs in with the same field ("Candidate or supervisor number"), then the forced password change
+  assert.match($('label[for="cand"]').textContent, /^Candidate or supervisor number$/);
   assert.doesNotMatch(document.body.textContent, /staff ID/i);
   $('#cand').value = 'sup-anna';
   $('#pw').value = 'sup-initial-1';
@@ -225,26 +225,26 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.match($('#panel').textContent, /No targets yet/);
   const ptiles = () => $$('#panel .ptile').map((t) => t.querySelector('.prow-top').textContent);
   assert.deepEqual($$('#panel .card-head').map((x) => x.textContent), ['Procedures with a target', 'Procedures without a target']);
-  assert.deepEqual(ptiles(), ['Appendectomy1 case', 'Caesarean section1 case', 'Laparotomy1 case', 'Scrotal hydrocele1 case'], 'every procedure with a case, like the student sees it');
+  assert.deepEqual(ptiles(), ['Appendicectomy1 case', 'Caesarean section1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'every procedure with a case, like the student sees it');
   await click(byText('#panel .btn', 'Set targets'), 100);
   assert.match($('.sheet h3').textContent, /Targets for CC1001/);
   assert.equal($('.sheet .targets-name').textContent, 'Mohamed Kamara', 'the name under the heading');
   assert.equal($$('.sheet .trow').length, TARGET_PROCEDURES.length, 'every procedure that is offered');
-  assert.equal($('.sheet .trow label').textContent, 'Caesarean section', 'those on the New case tab first');
+  assert.equal($('.sheet .trow label').textContent, 'Inguinal hernia repair', 'those on the standard New case list first');
   await click(byText('.sheet .btn', 'Save'), 50);
   assert.equal($('#overlay.open'), null, 'Save with nothing changed just closes');
   assert.ok($('#panel.open'), 'back on the student');
   await click(byText('#panel .btn', 'Set targets'), 100);
   type($('#t-cs'), '30');
-  type($('.sheet .search'), 'appendec');
-  assert.deepEqual($$('.sheet .trow').filter((r) => !r.hidden).map((r) => r.textContent), ['Appendectomy'], 'the search narrows the list');
+  type($('.sheet .search'), 'appendic');
+  assert.deepEqual($$('.sheet .trow').filter((r) => !r.hidden).map((r) => r.textContent), ['Appendicectomy'], 'the search narrows the list');
   type($('#t-appendectomy'), '600');
   await click(byText('.sheet .btn', 'Save'), 50);
   assert.match($('.sheet .error').textContent, /whole number from 0 to 500/, 'a number out of range is refused before sending');
   type($('#t-appendectomy'), '10');
   await click(byText('.sheet .btn', 'Save'), 700);
   assert.match($('#toast').textContent, /Targets saved/);
-  assert.deepEqual(ptiles(), ['Caesarean section1 / 30', 'Appendectomy1 / 10', 'Laparotomy1 case', 'Scrotal hydrocele1 case'], 'performed out of the target, on top');
+  assert.deepEqual(ptiles(), ['Appendicectomy1 / 10', 'Caesarean section1 / 30', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'performed out of the target, on top');
   assert.match($('#panel').textContent, /The student sees these under Progress\./);
   // change one and remove the other (an empty field is no target)
   await click(byText('#panel .btn', 'Change targets'), 100);
@@ -252,36 +252,36 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   type($('#t-cs'), '25');
   type($('#t-appendectomy'), '');
   await click(byText('.sheet .btn', 'Save'), 700);
-  assert.deepEqual(ptiles(), ['Caesarean section1 / 25', 'Appendectomy1 case', 'Laparotomy1 case', 'Scrotal hydrocele1 case'], 'the removed target is gone');
+  assert.deepEqual(ptiles(), ['Caesarean section1 / 25', 'Appendicectomy1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'the removed target is gone');
   assert.equal($('.ctab.on').textContent, 'Progress', 'after saving, the Progress tab is still open');
   // the student's tablet gets them with its next sync
   const targetsPulled = (await post('/api/sync', s1, { events: [], cursor: 0 })).events.filter((e) => e.type === 'target');
-  assert.deepEqual(targetsPulled.map((e) => [e.procedure, e.count]), [['cs', 30], ['appendectomy', 10], ['cs', 25], ['appendectomy', 0]]);
+  assert.deepEqual(targetsPulled.map((e) => [e.procedure, e.count]), [['appendectomy', 10], ['cs', 30], ['appendectomy', 0], ['cs', 25]]);
 
   // ---- standard targets for every student (set by an administrator): the student has them unless the supervisor
   // changed them; where the student's target differs from the standard, "Standard: N" says so
-  setStandardTargets(server.db, 'ADMIN-X', { cs: 20, laparotomy: 3 }, new Date().toISOString());
+  setStandardTargets(server.db, 'ADMIN-X', { cs: 20, lap_other: 3 }, new Date().toISOString());
   document.dispatchEvent(new window.Event('visibilitychange')); // fetched again when the app comes back on the screen
   await wait(500);
-  assert.deepEqual(ptiles(), ['Caesarean section1 / 25', 'Laparotomy1 / 3', 'Appendectomy1 case', 'Scrotal hydrocele1 case'], 'the standard, with the supervisor\'s own cs target');
+  assert.deepEqual(ptiles(), ['Laparotomy – other1 / 3', 'Caesarean section1 / 25', 'Appendicectomy1 case', 'Scrotal hydrocele1 case'], 'the standard, with the supervisor\'s own cs target');
   const tileText = (name) => byText('#panel .ptile', name).querySelector('.proc-count').textContent;
   assert.match(tileText('Caesarean section'), /Standard: 20/, 'different from the standard: it says so');
-  assert.doesNotMatch(tileText('Laparotomy'), /Standard/, 'the same as the standard: nothing more');
+  assert.doesNotMatch(tileText('Laparotomy – other'), /Standard/, 'the same as the standard: nothing more');
   await click(byText('#panel .btn', 'Change targets'), 100);
   assert.match($('.sheet').textContent, /The standard for every student is filled in/);
-  assert.equal($('#t-laparotomy').value, '3', 'the standard is filled in');
+  assert.equal($('#t-lap_other').value, '3', 'the standard is filled in');
   const noteOf = (id) => $(`#t-${id}`).closest('.trow').querySelector('.std-note').textContent;
   assert.equal(noteOf('cs'), 'Standard: 20', 'beside the number that differs from the standard');
-  assert.equal(noteOf('laparotomy'), '');
-  type($('#t-laparotomy'), '');
-  assert.equal(noteOf('laparotomy'), 'Standard: 3', 'updated while typing');
-  type($('#t-laparotomy'), '3');
+  assert.equal(noteOf('lap_other'), '');
+  type($('#t-lap_other'), '');
+  assert.equal(noteOf('lap_other'), 'Standard: 3', 'updated while typing');
+  type($('#t-lap_other'), '3');
   type($('#t-cs'), '20'); // back to the standard
   assert.equal(noteOf('cs'), '');
   await click(byText('.sheet .btn', 'Save'), 700);
-  assert.deepEqual(ptiles(), ['Caesarean section1 / 20', 'Laparotomy1 / 3', 'Appendectomy1 case', 'Scrotal hydrocele1 case']);
+  assert.deepEqual(ptiles(), ['Laparotomy – other1 / 3', 'Caesarean section1 / 20', 'Appendicectomy1 case', 'Scrotal hydrocele1 case']);
   assert.doesNotMatch($('#panel').textContent, /Standard:/, 'nothing differs from the standard now');
-  setStandardTargets(server.db, 'ADMIN-X', { cs: 0, laparotomy: 0 }, new Date().toISOString());
+  setStandardTargets(server.db, 'ADMIN-X', { cs: 0, lap_other: 0 }, new Date().toISOString());
 
   // ---- Close closes the pop-up: back to My students; opened again, it starts on To sign
   assert.deepEqual($$('#panel .sheet-foot .btn').map((b) => b.textContent), ['Close'], 'only Close where there is nothing to sign');
@@ -310,6 +310,7 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   // ---- More tab, then log out; nothing was stored on the tablet
   await click(byText('.tab', 'More'));
   assert.match($('.main').textContent, /SUP-ANNA/);
+  assert.equal($('.more-tab .fact').textContent, 'Supervisor numberSUP-ANNA','a supervisor reads "Supervisor number", not "Candidate number"');
   // the same More as a student's: Account rows, then "Advanced" with About and "Your data"
   assert.deepEqual($$('.more-tab > .card > .card-head, .more-tab summary strong').map((x) => x.textContent), ['Account', 'Advanced']);
   assert.equal($('details.advanced summary .muted').textContent, 'About', 'the line under "Advanced" says what is inside');

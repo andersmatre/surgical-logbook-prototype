@@ -1,7 +1,7 @@
 // config.js — content, not logic: procedures, roles, questions, hospitals and the privacy notice.
 // (Targets are set per student by a supervisor in the app; accounts are made by an administrator in the app.)
 
-export const APP_VERSION = '0.18.0';
+export const APP_VERSION = '0.19.0';
 
 // Where the logbook server lives. '' = the same address the app was loaded from
 // (when the server also serves the app). If the app is hosted elsewhere, for example
@@ -24,9 +24,8 @@ export const PROCEDURE_GROUPS = [
 
 export const PROCEDURES = [
   // Gynaecology and obstetrics
-  { id: 'breech_extraction', name: 'Breech extraction', group: 'obgyn' },
+  { id: 'breech_extraction', name: 'Breech extraction', group: 'obgyn', delivery: true },
   { id: 'cs', name: 'Caesarean section', group: 'obgyn', delivery: true },
-  { id: 'cystectomy', name: 'Cystectomy', group: 'obgyn' },
   { id: 'destructive_delivery', name: 'Destructive delivery (craniotomy)', group: 'obgyn', delivery: true },
   { id: 'dnc', name: 'Dilatation and curettage', group: 'obgyn' },
   { id: 'hysterectomy', name: 'Hysterectomy', group: 'obgyn' },
@@ -35,6 +34,7 @@ export const PROCEDURES = [
   { id: 'mva', name: 'Manual vacuum aspiration', group: 'obgyn' },
   { id: 'myomectomy', name: 'Myomectomy', group: 'obgyn' },
   { id: 'prolapse', name: 'Operation for uterine prolapse', group: 'obgyn' },
+  { id: 'cystectomy', name: 'Removal of ovarian cyst', group: 'obgyn' }, // called Cystectomy until 0.18
   { id: 'bladder_repair', name: 'Repair of bladder injury', group: 'obgyn' },
   { id: 'tear_repair', name: 'Repair of cervical, vaginal or perineal tear', group: 'obgyn' },
   { id: 'uterine_rupture', name: 'Repair of ruptured uterus', group: 'obgyn' },
@@ -55,6 +55,7 @@ export const PROCEDURES = [
   { id: 'amp_toe', name: 'Amputation of toe', group: 'ortho' },
   { id: 'amp_hand', name: 'Amputation of hand', group: 'ortho' },
   { id: 'amp_finger', name: 'Amputation of finger', group: 'ortho' },
+  { id: 'amp_other', name: 'Amputation, other', group: 'ortho' },
   { id: 'osteomyelitis', name: 'Debridement for osteomyelitis', group: 'ortho' },
   { id: 'septic_joint', name: 'Drainage of septic joint (pyoarthritis)', group: 'ortho' },
   { id: 'ext_fixation', name: 'External fixation', group: 'ortho' },
@@ -64,27 +65,33 @@ export const PROCEDURES = [
   { id: 'traction_skin', name: 'Skin traction', group: 'ortho' },
   { id: 'other_ortho', name: 'Other orthopaedics', group: 'ortho' },
   // Soft tissue
-  { id: 'appendectomy', name: 'Appendectomy', group: 'soft' },
+  { id: 'appendectomy', name: 'Appendicectomy', group: 'soft' }, // British English since 0.19 (the id stays)
   { id: 'chest_tube', name: 'Chest tube', group: 'soft' },
   { id: 'circumcision', name: 'Circumcision (male)', group: 'soft' },
   { id: 'colostomy', name: 'Colostomy', group: 'soft' },
+  { id: 'debridement', name: 'Debridement (removing dead tissue)', group: 'soft' }, // called Necrotectomy until 0.18
   { id: 'haematoma', name: 'Evacuation of haematoma', group: 'soft' },
+  { id: 'eua', name: 'Examination under anaesthesia', group: 'soft' },
   { id: 'lipoma', name: 'Excision of lipoma', group: 'soft' },
   { id: 'excision_other', name: 'Excision, other', group: 'soft' },
   { id: 'fem_hernia', name: 'Femoral hernia repair', group: 'soft' },
   { id: 'abscess', name: 'Incision and drainage (abscess)', group: 'soft' },
   { id: 'ing_hernia', name: 'Inguinal hernia repair', group: 'soft' },
-  { id: 'laparotomy', name: 'Laparotomy', group: 'soft' },
+  // Laparotomy by what was found (since 0.19; the plain 'laparotomy' before it is retired, below)
+  { id: 'lap_gastric_perf', name: 'Laparotomy – gastric perforation', group: 'soft' },
+  { id: 'lap_typhoid_perf', name: 'Laparotomy – typhoid perforation', group: 'soft' },
+  { id: 'lap_stoma_reversal', name: 'Laparotomy – reversal of stoma', group: 'soft' },
+  { id: 'strang_hernia', name: 'Laparotomy – strangulated hernia', group: 'soft' }, // called Strangulated hernia repair until 0.18 (the same operation)
+  { id: 'lap_other', name: 'Laparotomy – other', group: 'soft' },
   { id: 'large_bowel', name: 'Large bowel resection', group: 'soft' },
-  { id: 'debridement', name: 'Necrotectomy (removing dead tissue)', group: 'soft' },
   { id: 'orchidectomy', name: 'Orchidectomy', group: 'soft' },
   { id: 'foreign_body', name: 'Removal of foreign body', group: 'soft' },
   { id: 'hydrocele', name: 'Scrotal hydrocele', group: 'soft' },
   { id: 'secondary_closure', name: 'Secondary closure of wound', group: 'soft' },
   { id: 'skin_graft', name: 'Skin graft', group: 'soft' },
   { id: 'small_bowel', name: 'Small bowel resection', group: 'soft' },
-  { id: 'strang_hernia', name: 'Strangulated hernia repair', group: 'soft' },
   { id: 'suprapubic_puncture', name: 'Suprapubic puncture', group: 'soft' },
+  { id: 'us_drainage', name: 'Ultrasound guided percutaneous drainage', group: 'soft' },
   { id: 'umb_hernia', name: 'Umbilical hernia repair', group: 'soft' },
   { id: 'urethral_cath', name: 'Urethral catheterisation', group: 'soft' },
   { id: 'urethral_dilation', name: 'Urethral dilatation for stricture', group: 'soft' },
@@ -105,19 +112,41 @@ export const PROCEDURES_RETIRED = [
   { id: 'burns', name: 'Burns dressing / escharotomy' },
   { id: 'tracheostomy', name: 'Tracheostomy' },
   { id: 'other', name: 'Other / not listed' },
+  { id: 'laparotomy', name: 'Laparotomy' }, // until 0.18; since then a laparotomy is logged by what was found
 ];
 
 export const ALL_PROCEDURES = [...PROCEDURES, ...PROCEDURES_RETIRED];
 export const findProcedure = (id) => ALL_PROCEDURES.find((p) => p.id === id);
 
-// The rows on the Log tab (New case), under "Operations" and "Deliveries". Operations: the ten procedures
-// registered most in 2025 (CapaCare Annual Report 2025, Table 2); every other operation is under "Find another
-// operation". The caesarean is in both lists here (so it comes first when a supervisor sets targets), but the Log
-// tab shows it once, under Deliveries.
-export const LOG_SURGERY = ['cs', 'ing_hernia', 'appendectomy', 'laparotomy', 'umb_hernia', 'strang_hernia', 'amp_ak', 'hydrocele', 'cystectomy', 'ectopic'];
-export const LOG_DELIVERIES = ['normal_delivery', 'cs', 'vacuum_delivery', 'forceps_delivery', 'destructive_delivery'];
-// The same procedures, each once, in that order (the first ones a supervisor sees when setting targets).
-export const PROCEDURES_TOP = [...new Set([...LOG_SURGERY, ...LOG_DELIVERIES])].map(findProcedure);
+// Headings that gather the kinds of one operation (since 0.19, asked for by CapaCare). On the New case tab a heading
+// is one row that opens its kinds; in "All operations" the kinds are listed under it, in its surgical group. Each kind
+// is still a procedure of its own (targets, counts, spreadsheets). Heading ids start with h_, so they can never be
+// taken for a procedure id; they are stored in a student's own list (`home` events): never rename or reuse one.
+export const PROCEDURE_HEADINGS = [
+  { id: 'h_hernia', name: 'Hernia', group: 'soft', ids: ['ing_hernia', 'umb_hernia', 'fem_hernia', 'ventral_hernia'] },
+  { id: 'h_laparotomy', name: 'Laparotomy', group: 'soft', ids: ['lap_gastric_perf', 'lap_typhoid_perf', 'lap_stoma_reversal', 'strang_hernia', 'lap_other'] },
+  { id: 'h_amputation', name: 'Amputation', group: 'ortho', ids: ['amp_ak', 'amp_bk', 'amp_foot', 'amp_toe', 'amp_hand', 'amp_finger', 'amp_other'] },
+];
+export const findHeading = (id) => PROCEDURE_HEADINGS.find((x) => x.id === id);
+// A list of procedure and heading ids as procedure ids, each heading replaced by its kinds.
+export const expandHeadings = (ids) => ids.flatMap((id) => (findHeading(id) ? findHeading(id).ids : [id]));
+
+// The rows on the Log tab (New case), under "Operations" and "Deliveries".
+// Operations: each student chooses their own (in "All operations", Find another operation; a `home` event, see
+// core.homeChoice), so it is the same on every tablet they log in on. HOME_DEFAULT is the list until they change it,
+// and again after "Reset" under More (CapaCare's list, 2026-12). Procedures and headings, in this order.
+export const HOME_DEFAULT = ['h_hernia', 'appendectomy', 'h_laparotomy', 'h_amputation', 'debridement', 'dressing', 'hydrocele'];
+// Deliveries: every way of giving birth, the same for everyone. These are not on the Operations list, also when they
+// are operations (a caesarean): the same row twice on one page looks like a mistake.
+export const LOG_DELIVERIES = ['normal_delivery', 'cs', 'vacuum_delivery', 'forceps_delivery', 'breech_extraction', 'destructive_delivery'];
+// Can it be on a student's Operations list: a heading, or an operation still offered that is not under Deliveries.
+export const canBeHome = (id) => !!findHeading(id) || (PROCEDURES.some((p) => p.id === id && p.group) && !LOG_DELIVERIES.includes(id));
+// The Operations list a student sees: their own choice (null: none, or reset), each once, without what can no longer be
+// on it (a procedure retired since).
+export const homeList = (items) => [...new Set(Array.isArray(items) ? items : HOME_DEFAULT)].filter(canBeHome);
+// The procedures of the standard list and of Deliveries, each once, in that order (the first ones a supervisor sees
+// when setting targets).
+export const PROCEDURES_TOP = [...new Set([...expandHeadings(HOME_DEFAULT), ...LOG_DELIVERIES])].map(findProcedure);
 
 // The four roles CapaCare already uses in its logbook, with its definitions in plain words.
 // "Performed" = supervised or independent (counts towards targets).
@@ -166,7 +195,7 @@ function babyFields(n) {
   const showIf = n === 1 ? undefined : { babies: n === 2 ? ['2', '3'] : ['3'] };
   return {
     [`${p}outcome`]: { label: who, ask: 'Outcome at birth', options: [['alive', 'Alive'], ['fresh_stillbirth', 'Died during labour'], ['macerated', 'Died before labour']], showIf },
-    [`${p}presentation`]: { label: `${who}, position`, ask: 'Position', options: [['cephalic', 'Head first'], ['breech', 'Breech'], ['transverse', 'Transverse']], showIf },
+    [`${p}presentation`]: { label: `${who}, position`, ask: 'Position', options: [['cephalic', 'Cephalic'], ['breech', 'Breech'], ['transverse', 'Transverse']], showIf },
     [`${p}sex`]: { label: `${who}, sex`, ask: 'Sex', options: [['male', 'Male'], ['female', 'Female']], showIf },
     [`${p}weight_g`]: { label: `${who}, weight`, ask: 'Weight', unit: 'grams', number: { min: 500, max: 6000 }, showIf },
     // buttons: a row of buttons 0 to 10 instead of a number field (one tap, faster); still stored as a number
@@ -205,7 +234,8 @@ export const DETAIL_FIELDS = {
   pph: { label: 'Heavy bleeding (postpartum haemorrhage)', options: YES_NO },
   shoulder_dystocia: { label: 'Shoulder dystocia', help: 'The baby\'s shoulder got stuck after the head was born', options: YES_NO },
   // the operation
-  side: { label: 'Side', options: [['left', 'Left'], ['right', 'Right'], ['both', 'Both']] },
+  side: { label: 'Side', retired: 'No longer asked: until version 0.18 for hernia repairs, hydrocele, orchidectomy, amputations and a chest tube.', options: [['left', 'Left'], ['right', 'Right'], ['both', 'Both']] },
+  hernia_technique: { label: 'Hernia repair technique', ask: 'Technique', options: [['bassini', 'Bassini'], ['desarda', 'Desarda'], ['darn', 'Moloney darn'], ['lichtenstein', 'Lichtenstein'], ['shouldice', 'Shouldice'], ['other', 'Other']] },
   mesh: { label: 'Mesh used', options: YES_NO },
   urgency: { label: 'Urgency', options: [['elective', 'Planned'], ['emergency', 'Emergency']] },
   cs_reason: { label: 'Main reason', options: [['abnormal_presentation', 'Abnormal position'], ['prolonged_labour', 'Prolonged labour'], ['cord_prolapse', 'Cord prolapse'], ['uterine_rupture', 'Uterine rupture'], ['preeclampsia', 'Pre-eclampsia'], ['fetal_infection', 'Fetal infection'], ['placenta', 'Placenta problem'], ['previous_cs', 'Previous caesarean'], ['bicornuate', 'Bicornuate uterus'], ['other', 'Other']] },
@@ -259,11 +289,6 @@ const DETAILS_OPERATION = [
   { title: 'Operation', ids: ['urgency', 'anaesthesia', 'duration_min'] },
   { title: 'Surgical Apgar', ids: ['sapgar_blood', 'sapgar_map', 'sapgar_hr'] }, // one patient: nothing to explain
 ];
-// A small procedure (MINOR_PROCEDURES): no operation time and no Surgical Apgar.
-const DETAILS_MINOR = [
-  { title: 'Patient', ids: ['sex', 'age_years'] },
-  { title: 'Procedure', ids: ['urgency', 'anaesthesia'] },
-];
 const DETAILS_BIRTH = [
   { title: 'Mother', ids: ['age_years', 'gravida', 'para', 'children_alive', 'induction', 'blood_loss_ml'] },
   ...BABIES,
@@ -282,16 +307,12 @@ const DETAILS_BY_PROCEDURE = {
     : s.title === 'Complications' ? { ...s, ids: ['pph'] } : s)),
 };
 
-// Small procedures, often outside the operating theatre: they ask only about the patient, the urgency and the
-// anaesthesia (DETAILS_MINOR). To be confirmed by CapaCare (PROJECT.md, section 14).
-export const MINOR_PROCEDURES = [
-  'dressing', 'wound_suturing', 'abscess', 'foreign_body', 'chest_tube', 'urethral_cath', 'suprapubic_puncture', 'urethral_dilation',
-  'pop_cast', 'traction_skin', 'traction_skeletal', 'joint_reduction',
-  'induction', 'placenta', 'mva', 'dnc', 'uterine_tamponade',
-];
-// Asked first under Operation (or Procedure) for these: which side, and whether a mesh was used.
-export const ASK_SIDE = ['ing_hernia', 'fem_hernia', 'strang_hernia', 'hydrocele', 'orchidectomy', 'amp_ak', 'amp_bk', 'amp_foot', 'amp_toe', 'amp_hand', 'amp_finger', 'chest_tube'];
-export const ASK_MESH = ['ing_hernia', 'fem_hernia'];
+// Every operation asks the same, also the small ones such as a dressing (CapaCare, 2026-12; from 0.14 to 0.18 these
+// asked no operation time and no Surgical Apgar). The side is no longer asked (until 0.18 for hernias, hydrocele,
+// orchidectomy, amputations and a chest tube).
+// Asked first under Operation for these: the technique of an inguinal hernia repair, and whether a mesh was used.
+export const ASK_TECHNIQUE = ['ing_hernia'];
+export const ASK_MESH = ['ing_hernia', 'fem_hernia', 'umb_hernia', 'ventral_hernia', 'strang_hernia'];
 // The patient's sex is not asked where the procedure says it: every gynaecology and obstetrics procedure (female), and these (male).
 export const MALE_ONLY = ['circumcision', 'orchidectomy', 'hydrocele'];
 const sexGiven = (procedure) => {
@@ -325,9 +346,11 @@ const FOLLOWUP_BIRTH_OPERATION = [
 ];
 
 // Hospitals from CapaCare's logbook (Logbook_softcopy_2021.xlsx, "Hospital name"), sorted by name, obvious
-// spelling mistakes corrected. The name is stored in every entry: if one is renamed, old entries keep the old name.
-// To be checked with CapaCare: the list is from 2021.
+// spelling mistakes corrected, and checked by CapaCare in 2026-12 (13 removed; "PCM Hospital" is "PCMH", and
+// "Wilberforce Military Hospital" is "34 Military Hospital"). The name is stored in every entry: if one is renamed or
+// removed, old entries keep the old name (the server takes any name).
 export const HOSPITALS = [
+  '34 Military Hospital',
   'Aberdeen Women\'s Centre',
   'Abernita Hospital (Ecowas Street)',
   'Anmaqiya Muslim Hospital',
@@ -338,29 +361,20 @@ export const HOSPITALS = [
   'Choithram Hospital, Freetown',
   'City Garden Clinic, Makeni',
   'Connaught Hospital, Freetown',
-  'Crim Clinic (T. T. Rogers)',
-  'Davidson Nicol Medical Centre',
   'Dr. Bells Hospital (Curney Barnes)',
-  'Dr. Boima',
-  'Dr. Mansaray',
   'Dr. Yillah Hospital',
   'Emergency Hospital, Freetown',
-  'Gondama Referral Centre, Bo',
-  'Good Shepherd Clinic',
   'Holy Spirit Hospital, Makeni',
-  'Josephine Memorial Hospital',
   'Kabala Government Hospital',
   'Kailahun Government Hospital',
   'Kamakwie Wesleyan Hospital',
   'Kambia Government Hospital',
-  'Katelena Clinic',
   'Kenema Government Hospital',
   'King Harman Road Hospital',
   'Koidu Government Hospital',
   'Lion Heart Medical Centre',
   'Lumley Government Hospital',
   'Lungi Government Hospital, Port Loko',
-  'Lunsar Eye Hospital',
   'Magbenteh Community Hospital',
   'Magburaka Government Hospital',
   'Makeni Government Hospital',
@@ -368,26 +382,21 @@ export const HOSPITALS = [
   'Masanga Hospital',
   'Moyamba Government Hospital',
   'Nixon Memorial Hospital, Segbwema',
-  'Obstetrics and Gynaecology Clinic',
   'Panguma Mission Hospital',
-  'PCM Hospital, Freetown',
+  'PCMH, Freetown',
   'Port Loko Government Hospital',
   'Pujehun Government Hospital',
-  'Ralpha Maternity Hospital (Dr. Samba)',
   'Rijanic Day Care and Surgical Unit',
   'Rokopur Hospital',
   'Rokupa Government Hospital',
   'Serabu Catholic Hospital',
   'Serabu Eye Clinic',
   'St. John of God Catholic Hospital, Lunsar',
-  'UMC Hospital (Eye hospital)',
   'UMC Kissy',
   'UMC Matru Hospital',
   'Waterloo Adventist Hospital',
   'Waterloo CHC',
   'Waterloo Street Clinic (T. B. Kamara)',
-  'Wilberforce Military Hospital',
-  'Yangadie Memorial Health Clinic',
   'Other',
 ];
 
@@ -451,14 +460,14 @@ function kind(procedure) {
 export function detailFieldsFor(procedure) {
   const k = kind(procedure);
   const parts = DETAILS_BY_PROCEDURE[procedure]
-    || (k.birth ? (k.operation ? DETAILS_BIRTH_OPERATION : DETAILS_BIRTH) : MINOR_PROCEDURES.includes(procedure) ? DETAILS_MINOR : DETAILS_OPERATION);
-  // side and mesh first under Operation (or Procedure); no sex where the procedure says it
-  const extra = [ASK_SIDE.includes(procedure) ? 'side' : null, ASK_MESH.includes(procedure) ? 'mesh' : null].filter(Boolean);
+    || (k.birth ? (k.operation ? DETAILS_BIRTH_OPERATION : DETAILS_BIRTH) : DETAILS_OPERATION);
+  // the technique and the mesh first under Operation; no sex where the procedure says it
+  const extra = [ASK_TECHNIQUE.includes(procedure) ? 'hernia_technique' : null, ASK_MESH.includes(procedure) ? 'mesh' : null].filter(Boolean);
   const noSex = sexGiven(procedure);
   return parts
     .map((p) => ({
       ...p,
-      ids: [...(p.title === 'Operation' || p.title === 'Procedure' ? extra : []), ...p.ids.filter((id) => !(noSex && id === 'sex'))],
+      ids: [...(p.title === 'Operation' ? extra : []), ...p.ids.filter((id) => !(noSex && id === 'sex'))],
     }))
     .filter((p) => p.ids.length);
 }

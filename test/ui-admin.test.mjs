@@ -127,9 +127,9 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   // a search on Procedures and Hospitals too, kept per tab
   // under small headings like the two lists of a new case: a caesarean is under both
   assert.deepEqual($$('.main .card-head').map((x) => [x.textContent, [...x.parentNode.querySelectorAll('.ptile strong')].map((e) => e.textContent)]),
-    [['Surgeries', ['Caesarean section', 'Appendectomy']], ['Deliveries', ['Caesarean section']]]);
+    [['Surgeries', ['Caesarean section', 'Appendicectomy']], ['Deliveries', ['Caesarean section']]]);
   type($('.search'), 'APPEND');
-  assert.deepEqual($$('.ptile strong').map((e) => e.textContent), ['Appendectomy'], 'the search narrows the tiles, any case');
+  assert.deepEqual($$('.ptile strong').map((e) => e.textContent), ['Appendicectomy'], 'the search narrows the tiles, any case');
   type($('.search'), 'zzz');
   assert.match($('.main').textContent, /No procedure matches\./);
   type($('.search'), 'append');
@@ -162,11 +162,11 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.ok($('#panel .day-head'), 'a heading per week');
   const caseRows = $$('#panel .entry.tap');
   assert.equal(caseRows.length, 2);
-  const appRow = caseRows.find((r) => /Appendectomy/.test(r.textContent));
+  const appRow = caseRows.find((r) => /Appendicectomy/.test(r.textContent));
   assert.deepEqual($$('.e-sub', appRow).map((e) => e.textContent), ['Operated with supervisor · 20 Oct', 'Masanga Hospital']);
   assert.equal(appRow.querySelector('.tag').textContent, 'Not signed yet');
   await click(appRow);
-  assert.equal($('#overlay .sheet .case-title').textContent, 'Appendectomy');
+  assert.equal($('#overlay .sheet .case-title').textContent, 'Appendicectomy');
   assert.deepEqual($$('#overlay .sheet .ctab').map((b) => b.textContent), ['Details', 'Follow-up']);
   assert.equal(byText('.sheet button', 'Delete this case'), undefined, 'an administrator cannot delete');
   assert.equal(byText('.sheet button', 'follow-up'), undefined, 'nor add a follow-up');
@@ -175,7 +175,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.ok($('#panel.open'), 'closing the case goes back to the student');
   await click(byText('#panel .ctab', 'Progress'));
   assert.match($('#panel').textContent, /No targets yet\. A supervisor sets them\./);
-  assert.ok(byText('#panel .ptile', 'Appendectomy'), 'procedures without a target');
+  assert.ok(byText('#panel .ptile', 'Appendicectomy'), 'procedures without a target');
   // Account: the same pop-up as under Users, on top; "View" by Cases there just goes back to the student
   await click(byText('#panel .case-top .btn', 'Account'), 200);
   assert.ok(byText('#overlay .sheet .acct-title', 'Supervisors'));

@@ -4,7 +4,7 @@
 // Plain JavaScript, no build step. Shared interface pieces live in ui.js.
 
 import {
-  PROCEDURE_GROUPS, PROCEDURES, ALL_PROCEDURES, LOG_SURGERY, LOG_DELIVERIES,
+  PROCEDURE_GROUPS, PROCEDURES, ALL_PROCEDURES, PROCEDURE_HEADINGS, LOG_DELIVERIES, findHeading, homeList, canBeHome,
   HOSPITALS, APP_VERSION, DETAIL_FIELDS, FOLLOWUP_FIELDS, findProcedure, procName, rolesFor, roleDone, detailFieldsFor, followupFieldsFor,
 } from './config.js';
 import * as core from './core.js';
@@ -251,7 +251,7 @@ function loginScreen() {
   const reset = () => { btn.disabled = false; btn.textContent = 'Log in'; };
 
   const form = h('form', { class: 'setup-form' },
-    h('label', { for: 'cand' }, 'Candidate number'), cand,
+    h('label', { for: 'cand' }, 'Candidate or supervisor number'), cand,
     h('label', { for: 'pw' }, 'Password'), pw,
     h('label', { class: 'checkrow', for: 'showpw' }, show, h('span', {}, 'Show password')),
     err, btn);
@@ -261,7 +261,7 @@ function loginScreen() {
     ev.preventDefault();
     err.textContent = '';
     const candidate = core.normCandidate(cand.value);
-    if (!core.validCandidate(candidate)) { err.textContent = 'Enter your candidate number.'; cand.focus(); return; }
+    if (!core.validCandidate(candidate)) { err.textContent = 'Enter your candidate or supervisor number.'; cand.focus(); return; }
     if (!pw.value) { err.textContent = 'Enter your password.'; pw.focus(); return; }
     if (!state.online) { err.textContent = 'You need internet to log in on this device. Connect and try again.'; return; }
     btn.disabled = true;
@@ -288,7 +288,7 @@ function loginScreen() {
 
   return h('div', { class: 'setup' },
     h('h1', {}, 'CapaCare logbook'),
-    h('p', { class: 'muted' }, 'Log in with your candidate number and the password you got from CapaCare. You need internet the first time you log in on this device. After that the logbook also works without internet.'),
+    h('p', { class: 'muted' }, 'Log in with your candidate or supervisor number and the password you got from CapaCare. You need internet the first time you log in on this device. After that the logbook also works without internet.'),
     note, serverNote(), form,
     h('p', { class: 'muted small' }, `Version ${APP_VERSION}`));
 }
@@ -352,48 +352,116 @@ function hospitalScreen() {
 
 // ---- Log tab ---------------------------------------------------------------
 
-function logTab() {
+// How many cases of each procedure; a heading counts the cases of all its kinds.
+function caseCounts() {
   const counts = {};
   state.entries.forEach((e) => { counts[e.procedure] = (counts[e.procedure] || 0) + 1; });
-  // Everything on one page, nothing hidden behind a switch: the operations, a button for every other operation, then
-  // the deliveries. Each list is one white card with a row per procedure: the name, how many cases (also "0 cases")
-  // and a plain "+" that says "add". One column on every screen, so the eye goes straight down.
-  const row = (p) => h('button', { class: 'proc', type: 'button', onclick: () => openEntrySheet(p) },
+  for (const x of PROCEDURE_HEADINGS) counts[x.id] = x.ids.reduce((n, id) => n + (counts[id] || 0), 0);
+  return counts;
+}
+
+// A row on the New case tab (and in a heading's pop-up): the name, how many cases under it (also "0 cases") and a
+// plain "+" that says "add". A heading's row opens its kinds; a procedure's row opens the new case.
+function procRow(p, counts, { over = false } = {}) {
+  const heading = !!findHeading(p.id);
+  return h('button', { class: heading ? 'proc heading' : 'proc', type: 'button', onclick: () => (heading ? openHeading(p, { over }) : openEntrySheet(p, { over })) },
     h('span', { class: 'proc-text' },
       h('span', { class: 'proc-name' }, p.name),
-      h('span', { class: 'proc-count' }, cases(counts[p.id] || 0))),
-    h('span', { class: 'proc-add', 'aria-hidden': 'true' }));
-  const list = (ids) => h('div', { class: 'proc-list' }, ids.map(findProcedure).map(row));
-  // A caesarean is on both lists in config.js (it comes first when a supervisor sets targets), but the same row twice
-  // on one page looks like a mistake: it is shown once, under Deliveries.
-  const operations = LOG_SURGERY.filter((id) => !LOG_DELIVERIES.includes(id));
+      h('span', { class: 'proc-count' }, heading ? `${p.ids.length} kinds · ${cases(counts[p.id] || 0)}` : cases(counts[p.id] || 0))),
+    h('span', { class: heading ? 'proc-open' : 'proc-add', 'aria-hidden': 'true' }));
+}
+
+const homeEntry = (id) => findHeading(id) || findProcedure(id);
+
+function logTab() {
+  const counts = caseCounts();
+  // Everything on one page, nothing hidden behind a switch: the student's own operations (their choice, the same on
+  // every tablet: core.homeChoice; the standard list until they change it), a button for every other operation, then
+  // the deliveries. Each list is one white card with a row per procedure. One column on every screen, so the eye goes
+  // straight down.
+  const list = (items) => h('div', { class: 'proc-list' }, items.map(homeEntry).map((p) => procRow(p, counts)));
+  const mine = homeList(core.homeChoice(state.events));
   return h('section', {},
     // no heading: the open tab at the top (New case) is the page's name
-    headedCard('Operations', list(operations)),
+    headedCard('Operations', mine.length ? list(mine) : h('p', { class: 'muted proc-empty' }, 'No operations here. Tap the button below to find one and add it.')),
     h('button', { class: 'btn ghost wide log-more', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Find another operation'),
     headedCard('Deliveries', list(LOG_DELIVERIES)));
 }
 
-// Every operation, under its group (as in CapaCare's logbook). The search looks at the names of the
-// operations and of the groups, so "ortho" shows the whole group.
+// The kinds under a heading (Hernia, Laparotomy, Amputation), as rows like on the New case tab; a kind opens the new
+// case on top of this pop-up (Cancel goes back to it, Save closes all).
+function openHeading(x, { over = false } = {}) {
+  const counts = caseCounts();
+  openSheet([
+    h('h3', {}, x.name),
+    h('div', { class: 'proc-list' }, x.ids.map(findProcedure).map((p) => procRow(p, counts, { over: true }))),
+    h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Close'),
+  ], { over });
+}
+
+// The student's own Operations list changes: a new 'home' event with the whole list (null: the standard list).
+async function saveHome(items) {
+  await core.setHome(items);
+  await refresh();
+  scheduleSync();
+}
+
+// Every operation, under its group (as in CapaCare's logbook); the kinds of a heading (Hernia, Laparotomy, Amputation)
+// together under it. The search looks at the names of the operations, the headings and the groups, so "ortho" shows
+// the whole group. Tapping a name opens the new case (or the heading's kinds); the button on the right puts it on the
+// New case tab or takes it off again ("Add to New case" / "On New case"). The ways of giving birth are always under
+// Deliveries there, so they have no button.
 function openMoreProcedures() {
   const list = h('div', { class: 'plist' });
   const input = h('input', { type: 'search', placeholder: 'Search operation', class: 'search' });
+  const toggle = (p) => {
+    if (!canBeHome(p.id)) return null;
+    const on = homeList(core.homeChoice(state.events)).includes(p.id);
+    return h('button', {
+      class: on ? 'home-btn on' : 'home-btn', type: 'button', 'aria-pressed': String(on),
+      'aria-label': `${on ? 'Take off New case' : 'Add to New case'}: ${p.name}`,
+      onclick: async () => {
+        const items = homeList(core.homeChoice(state.events));
+        await saveHome(on ? items.filter((id) => id !== p.id) : [...items, p.id]);
+        draw();
+        toast(on ? 'Taken off New case' : 'Added to New case', { sub: p.name });
+      },
+    }, on ? 'On New case' : 'Add to New case');
+  };
+  const row = (p, cls = '') => {
+    const heading = !!findHeading(p.id);
+    // the procedure opens on top of this list: Cancel goes back to it as it was (search, scroll); Save closes both
+    const open = h('button', { class: 'row-btn', type: 'button', onclick: () => (heading ? openHeading(p, { over: true }) : openEntrySheet(p, { over: true })) },
+      heading ? h('span', { class: 'row-text' }, h('span', {}, p.name), h('span', { class: 'muted small' }, `${p.ids.length} kinds`)) : p.name);
+    return h('div', { class: `pick-row ${cls}`.trim() }, open, toggle(p));
+  };
   const draw = () => {
     const q = input.value.trim().toLowerCase();
+    const hit = (name) => name.toLowerCase().includes(q);
+    const inHeading = new Set(PROCEDURE_HEADINGS.flatMap((x) => x.ids));
     const parts = PROCEDURE_GROUPS.flatMap((g) => {
-      const rows = PROCEDURES.filter((p) => p.group === g.id && (g.name.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)));
-      return rows.length
-        ? [h('h4', { class: 'plist-group' }, g.name),
-          // the procedure opens on top of this list: Cancel goes back to it as it was (search, scroll); Save closes both
-          ...rows.map((p) => h('button', { class: 'row-btn', type: 'button', onclick: () => openEntrySheet(p, { over: true }) }, p.name))]
-        : [];
+      const all = hit(g.name);
+      // the group's operations in their order (by name, "Other …" last), each heading at its place by name
+      const items = PROCEDURES.filter((p) => p.group === g.id && !inHeading.has(p.id));
+      for (const x of PROCEDURE_HEADINGS.filter((y) => y.group === g.id)) {
+        const i = items.findIndex((p) => p.id.startsWith('other_') || p.name.localeCompare(x.name) > 0);
+        items.splice(i < 0 ? items.length : i, 0, x);
+      }
+      const rows = items.flatMap((p) => {
+        if (!findHeading(p.id)) return all || hit(p.name) ? [row(p)] : [];
+        const kinds = p.ids.map(findProcedure).filter((k) => all || hit(p.name) || hit(k.name)); // the heading, then its kinds
+        return kinds.length ? [row(p, 'heading'), ...kinds.map((k) => row(k, 'kind'))] : [];
+      });
+      return rows.length ? [h('h4', { class: 'plist-group' }, g.name), ...rows] : [];
     });
     list.replaceChildren(...(parts.length ? parts : [h('p', { class: 'muted' }, 'No match. Use "Other" in the group it belongs to.')]));
   };
   input.addEventListener('input', draw);
   draw();
-  openSheet([h('h3', {}, 'All operations'), input, list, h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Close')], { tall: true });
+  openSheet([
+    h('h3', {}, 'All operations'),
+    h('p', { class: 'muted pick-hint' }, 'Tap an operation to log it. "Add to New case" keeps it on your New case page.'),
+    input, list, h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Close')], { tall: true });
 }
 
 // "Change" opens the calendar at once, and a second press closes it again. Returns the button's onpointerdown and
@@ -904,12 +972,29 @@ function moreTab() {
     supervisorsCard(),
     // The things a student rarely needs are folded away, so the first screen stays short and simple.
     advancedCard([
+      ['New case page', [homeFact()]],
       ['Data on this device', [
         fact('Cases', m.entries_active),
         fact('Waiting to be sent', n),
         fact('Last sync', timeAgo(state.meta.last_sync_at))]],
       ['About', [fact('Version', APP_VERSION), privacyFact('student')]],
     ]));
+}
+
+// The Operations list on the New case tab: the standard list, or the student's own, which "Reset" puts back to the
+// standard (it asks first). The same on every tablet: it is a 'home' event like the others.
+function homeFact() {
+  const own = core.homeChoice(state.events) !== null;
+  const reset = own ? h('button', {
+    class: 'change', type: 'button',
+    onclick: () => confirmSheet({
+      title: 'Reset your operations?',
+      text: 'The Operations list on New case goes back to the standard list. Your cases are not changed.',
+      action: 'Reset',
+      onAction: async () => { closeSheet(); await saveHome(null); toast('Operations list reset'); },
+    }),
+  }, 'Reset') : null;
+  return fact('Operations', own ? 'Your own list' : 'The standard list', reset);
 }
 
 function supervisorsCard() {

@@ -175,17 +175,19 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
     return c;
   }
 
-  // Supervisors get what they need to judge and sign an entry, not the app-usage measurements.
+  // Supervisors get what they need to judge and sign an entry, not the app-usage measurements, and not the student's
+  // own list on the New case tab ('home': null leaves it out).
   const supervisorView = (e) => (e.type === 'entry'
     ? { id: e.id, type: e.type, ts: e.ts, hospital: e.hospital, procedure: e.procedure, role: e.role, performed_on: e.performed_on, entered_on: e.entered_on, details: e.details }
-    : e);
+    : e.type === 'home' ? null : e);
 
-  // The events of one student after `cursor`, one page at a time.
+  // The events of one student after `cursor`, one page at a time. project: what each event becomes (null: left out;
+  // the cursor still moves past it).
   function eventsPage(owner, cursor, project = (e) => e) {
     const rows = db.prepare('SELECT seq, payload FROM events WHERE owner = ? AND seq > ? ORDER BY seq LIMIT ?').all(owner, cursor, PAGE + 1);
     const hasMore = rows.length > PAGE;
     const page = hasMore ? rows.slice(0, PAGE) : rows;
-    return { events: page.map((r) => project(JSON.parse(r.payload))), cursor: page.length ? page[page.length - 1].seq : cursor, has_more: hasMore };
+    return { events: page.map((r) => project(JSON.parse(r.payload))).filter(Boolean), cursor: page.length ? page[page.length - 1].seq : cursor, has_more: hasMore };
   }
 
   const cursorOf = (body) => (Number.isInteger(body.cursor) && body.cursor >= 0 ? body.cursor : 0);
@@ -204,7 +206,7 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
       const ok = await verifyPassword(typeof body.password === 'string' ? body.password : '', row ? row.pw_hash : dummyHash);
       if (!row || !ok || row.disabled) {
         registerFailure(c || '?');
-        throw new HttpError(401, 'bad_credentials', 'Wrong candidate number or password.');
+        throw new HttpError(401, 'bad_credentials', 'Wrong number or password.');
       }
       failures.delete(c);
       const token = crypto.randomBytes(32).toString('base64url');

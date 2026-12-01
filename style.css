@@ -70,6 +70,10 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
 .proc-add::before, .proc-add::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--main); border-radius: 2px; transform: translate(-50%, -50%); }
 .proc-add::before { width: 20px; height: 3px; }
 .proc-add::after { width: 3px; height: 20px; }
+/* A heading (Hernia, Laparotomy, Amputation) opens its kinds: an arrow on the right instead of the "+". */
+.proc-open { flex: none; position: relative; width: 40px; height: 40px; }
+.proc-open::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; border: solid var(--main); border-width: 0 3px 3px 0; border-radius: 1px; transform: translate(-70%, -50%) rotate(-45deg); }
+.proc-empty { margin: 0; padding: 14px 18px; }
 .btn.ghost.log-more { margin-top: 10px; background: var(--card); font-weight: 500; } /* white, so it reads as a button on the grey page */
 
 /* The tabs on a student's pop-up and on the administrator's pages (segSwitch in ui.js) are the same as Details and
@@ -313,6 +317,16 @@ input[type=text], .setup-form input[type=password] { width: 100%; min-height: 52
 .plist-group { margin: 12px 0 0; color: var(--main-dark); }
 .plist-group:first-child { margin-top: 0; }
 .row-btn { text-align: left; min-height: 56px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--name); font-weight: 475; } /* a name (an operation, a hospital, a person): like the names in lists */
+/* All operations: the name (tap to log) and, on the right, whether it is on the New case page (tap to add or take it
+   off): outlined "Add to New case", or light blue "✓ On New case". A heading's kinds are moved in a little under it. */
+.pick-row { display: flex; align-items: stretch; gap: 8px; }
+.pick-row > .row-btn { flex: 1 1 auto; min-width: 0; }
+.pick-row.kind { margin-left: 22px; }
+.row-text { display: flex; flex-direction: column; gap: 2px; }
+.home-btn { flex: none; width: 128px; min-height: 56px; padding: 6px 10px; border-radius: 10px; border: var(--outline) solid var(--main); background: var(--card); color: var(--main-dark); font-weight: 500; font-size: 15px; line-height: 1.2; }
+.home-btn.on { background: var(--main-light); }
+.home-btn.on::before { content: "✓ "; }
+.pick-hint { margin: -4px 0 8px; }
 input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--main); flex: none; }
 .sign-bar .btn { flex: 1 1 auto; } .sign-bar .btn.ghost { flex: 0 0 auto; background: var(--card); } /* Select all as wide as its words, Sign the rest */
 /* A supervisor's student page, To sign: short rows with a tick box on the left (tapping the row opens the case),
@@ -603,7 +617,7 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
    Pressing (:active) is what a tablet shows: the button gets darker and sinks a little.
    Hovering only exists with a mouse, so it sits inside (hover: hover) and is never stuck on after a tap.
    Disabled buttons give no feedback. People who ask for less motion get the colour change only. */
-.btn, .chip, .tab, .link, .proc, .srow, .row-btn, .choice, .t-act, .change, .filter {
+.btn, .chip, .tab, .link, .proc, .srow, .row-btn, .choice, .t-act, .change, .filter, .home-btn {
   transition: background-color .12s, border-color .12s, color .12s, box-shadow .12s, filter .12s, opacity .12s, transform .08s;
 }
 
@@ -627,7 +641,7 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
   .filter:hover { background: var(--main-light); } /* like an outlined button (.btn.ghost) */
   .proc:hover, .list .srow:hover { background: var(--bg); } /* a row inside a card: only a light shade, no box of its own */
   .choice.on:hover { background: var(--main-hover); }
-  .change:hover { background: var(--main-light); }
+  .change:hover, .home-btn:hover { background: var(--main-light); }
 }
 
 /* Press */
@@ -644,12 +658,12 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .srow:active, .row-btn:active, .choice:active { background: var(--main-light); border-color: var(--main); }
 .filter:active { background: var(--main-press); } /* like an outlined button (.btn.ghost) */
 .choice.on:active { background: var(--main-dark); }
-.change:active { background: var(--main-press); transform: scale(.97); }
+.change:active, .home-btn:active { background: var(--main-press); transform: scale(.97); }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn, .chip, .tab, .link, .proc, .srow, .row-btn, .choice, .t-act, .change, .filter, .fold summary::after { transition: none; }
+  .btn, .chip, .tab, .link, .proc, .srow, .row-btn, .choice, .t-act, .change, .filter, .home-btn, .fold summary::after { transition: none; }
   #overlay.open, .layer, .hpick, .scroll-hint.fade { animation: none; }
-  .change:active { transform: none; }
+  .change:active, .home-btn:active { transform: none; }
   .btn:not(:disabled):active, .chip:active, .row-btn:active, .choice:active, .filter:active { transform: none; }
 }
 

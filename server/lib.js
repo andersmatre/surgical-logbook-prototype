@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import {
   procName, roleLabel, surgicalApgar, shownAnswers, followUpLog, DETAIL_FIELDS, FOLLOWUP_FIELDS, TARGET_PROCEDURES, MAX_TARGET,
-  MINOR_PROCEDURES, MALE_ONLY, ASK_SIDE, ASK_MESH,
+  MALE_ONLY, ASK_TECHNIQUE, ASK_MESH,
 } from '../config.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -632,7 +632,7 @@ function codebookRows() {
     }
   };
   const names = (ids) => ids.map(procName).join(', ');
-  add(e, '', `Not asked for every procedure. sex: not asked for gynaecology and obstetrics (female) or for ${names(MALE_ONLY)} (male). side: only ${names(ASK_SIDE)}. mesh: only ${names(ASK_MESH)}. Small procedures (${names(MINOR_PROCEDURES)}) ask no operation time and no Surgical Apgar.`);
+  add(e, '', `Not asked for every procedure. sex: not asked for gynaecology and obstetrics (female) or for ${names(MALE_ONLY)} (male). hernia_technique: only ${names(ASK_TECHNIQUE)}. mesh: only ${names(ASK_MESH)}. Until version 0.18 small procedures (such as wound cleaning and dressing, plaster cast, induction of labour) asked no operation time and no Surgical Apgar; since 0.19 every operation asks the same.`);
   for (const id of Object.keys(DETAIL_FIELDS)) question('', DETAIL_FIELDS, id);
   add(e, 'surgical_apgar', 'Surgical Apgar score, 0 to 10, from blood loss, lowest mean arterial pressure and lowest heart rate. Empty when a part is missing.');
   add(e, 'followup_status', 'done or open (see followup_* under all files).');
@@ -660,6 +660,7 @@ function codebookRows() {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ROLE_IDS = ['observing', 'assisting', 'supervised', 'independent'];
+const MAX_HOME_ITEMS = 200; // more than there are procedures and headings
 const idOk = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 
 // Keeps only answers to known questions (DETAIL_FIELDS or FOLLOWUP_FIELDS in config.js) with an allowed value:
@@ -712,6 +713,15 @@ export function validateEvent(ev, candidate) {
     const answers = cleanAnswers(FOLLOWUP_FIELDS, ev.answers);
     if (!answers) return { reason: 'bad answers' };
     return { clean: { ...base, target: ev.target, known_on: ev.known_on, answers } };
+  }
+  if (ev.type === 'home') {
+    // The student's own Operations list on the New case tab (since 0.19): ids of procedures and headings, or null for
+    // the standard list. Only the form is checked, as for a procedure in an entry: the app leaves out what it no
+    // longer offers.
+    const items = ev.items;
+    if (items !== null && !(Array.isArray(items) && items.length <= MAX_HOME_ITEMS && new Set(items).size === items.length
+      && items.every((id) => typeof id === 'string' && /^[a-z0-9_]{1,40}$/.test(id)))) return { reason: 'bad items' };
+    return { clean: { ...base, items } };
   }
   if (ev.type === 'sign') return { reason: 'sign_not_allowed' };
   if (ev.type === 'target') return { reason: 'target_not_allowed' }; // only a supervisor sets targets (setTargets)

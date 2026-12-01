@@ -51,7 +51,7 @@ test('health, wrong endpoints and unknown candidates', async () => {
     assert.equal((await t.call('/api/nothing', { method: 'GET' })).status, 404);
     const r = await t.call('/api/login', { body: { candidate: 'NOBODY', password: 'whatever1' } });
     assert.equal(r.status, 401);
-    assert.equal(r.body.message, 'Wrong candidate number or password.'); // same message as a wrong password
+    assert.equal(r.body.message, 'Wrong number or password.'); // same message as a wrong password
   } finally { await t.s.close(); }
 });
 
@@ -65,7 +65,7 @@ test('candidate numbers are case- and space-insensitive; wrong password gives th
     assert.equal(ok.body.must_change_password, true);
     const bad = await t.call('/api/login', { body: { candidate: 'CC123/45', password: 'nope-nope' } });
     assert.equal(bad.status, 401);
-    assert.equal(bad.body.message, 'Wrong candidate number or password.');
+    assert.equal(bad.body.message, 'Wrong number or password.');
   } finally { await t.s.close(); }
 });
 
@@ -313,6 +313,35 @@ test('students cannot create signatures; a supervisor cannot use the logbook syn
   } finally { await t.s.close(); }
 });
 
+test('a student\'s own Operations list (home) is kept on the server for their other tablets, and shown to no one else', async () => {
+  const t = await start();
+  try {
+    const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
+    const home = (id, items) => ({ id: `44444444-0000-4000-8000-00000000000${id}`, type: 'home', ts: new Date().toISOString(), items, extra: 'dropped' });
+    const ok = home(1, ['h_hernia', 'lipoma']);
+    const reset = home(2, null);
+    const bad = [home(3, ['Free text!']), home(4, 'lipoma'), home(5, ['lipoma', 'lipoma']), home(6, Array.from({ length: 201 }, (_, i) => `p${i}`)), home(7, undefined)];
+    const r = await t.call('/api/sync', { token: student, body: { events: [ok, reset, ...bad], cursor: 0 } });
+    assert.deepEqual(r.body.accepted, [ok.id, reset.id]);
+    assert.deepEqual(r.body.rejected.map((x) => x.reason), ['bad items', 'bad items', 'bad items', 'bad items', 'bad items']);
+    // another tablet gets them back, with only the whitelisted fields
+    const again = await t.call('/api/sync', { token: student, body: { events: [], cursor: 0 } });
+    assert.deepEqual(again.body.events.map(({ ts, ...e }) => e), [{ id: ok.id, type: 'home', items: ['h_hernia', 'lipoma'] }, { id: reset.id, type: 'home', items: null }]);
+    // a supervisor and an administrator see the cases, not the student's list
+    const e1 = entry();
+    await t.call('/api/sync', { token: student, body: { events: [e1], cursor: 0 } });
+    const supToken = await supervisorReady(t);
+    await sup(t, supToken, 'assign', { candidate: 'S001' });
+    const seen = (await sup(t, supToken, 'entries', { candidate: 'S001', cursor: 0 })).body;
+    assert.deepEqual(seen.events.map((e) => e.type), ['entry']);
+    assert.ok(seen.cursor >= 3, 'the cursor moves past what is left out');
+    // the student's list does not count as logging something (last_received)
+    const before = (await sup(t, supToken, 'students')).body.students[0].last_received;
+    await t.call('/api/sync', { token: student, body: { events: [home(8, ['dressing'])], cursor: 0 } });
+    assert.equal((await sup(t, supToken, 'students')).body.students[0].last_received, before);
+  } finally { await t.s.close(); }
+});
+
 test('supervisor: add a student, see the entries, sign them; the student receives the signature', async () => {
   const t = await start();
   try {
@@ -405,7 +434,7 @@ test('targets: only an assigned supervisor sets them, the server checks them, an
     assert.equal(none(), 0, 'nothing stored from a refused request');
 
     // set two, then change one and remove the other; only what changes is stored
-    let r = await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 30, appendectomy: 10, laparotomy: 0 } });
+    let r = await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 30, appendectomy: 10, hydrocele: 0 } });
     assert.equal(r.status, 200);
     assert.deepEqual(r.body.changed.sort(), ['appendectomy', 'cs'], 'setting no target where there was none changes nothing');
     r = await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 30, appendectomy: 0 } });
@@ -451,7 +480,7 @@ test('standard targets: only an administrator sets them, every student gets them
       assert.equal(r.status, 400, JSON.stringify(targets));
       assert.equal(r.body.error, 'bad_targets');
     }
-    let r = await adm(t, admin, 'set_standard_targets', { targets: { cs: 20, appendectomy: 10, laparotomy: 0 } });
+    let r = await adm(t, admin, 'set_standard_targets', { targets: { cs: 20, appendectomy: 10, hydrocele: 0 } });
     assert.deepEqual(r.body.changed.sort(), ['appendectomy', 'cs'], 'only what changes is stored');
     assert.deepEqual((await adm(t, admin, 'standard_targets')).body.targets, { cs: 20, appendectomy: 10 });
     assert.equal((await t.call('/api/admin/standard_targets', { token: supToken })).status, 403);
@@ -465,20 +494,20 @@ test('standard targets: only an administrator sets them, every student gets them
 
     // the supervisor sends the targets the student should have: the standard number changes nothing, another number
     // is the student's own, 0 is no target for this student
-    r = await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 20, appendectomy: 0, laparotomy: 4 } });
-    assert.deepEqual(r.body.changed.sort(), ['appendectomy', 'laparotomy']);
+    r = await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 20, appendectomy: 0, hydrocele: 4 } });
+    assert.deepEqual(r.body.changed.sort(), ['appendectomy', 'hydrocele']);
     const own = async () => (await sync()).events.filter((e) => e.type === 'target').map((e) => [e.procedure, e.count, !!e.none]);
-    assert.deepEqual(await own(), [['appendectomy', 0, true], ['laparotomy', 4, false]]);
+    assert.deepEqual(await own(), [['appendectomy', 0, true], ['hydrocele', 4, false]]);
     // a later change of the standard reaches the student where the supervisor did not change it
     await adm(t, admin, 'set_standard_targets', { targets: { cs: 25, appendectomy: 12 } });
     const { currentTargets } = await import('../server/lib.js');
-    assert.deepEqual(currentTargets(t.s.db, 'S001'), { cs: 25, laparotomy: 4 }, 'appendectomy stays without a target for this student');
+    assert.deepEqual(currentTargets(t.s.db, 'S001'), { cs: 25, hydrocele: 4 }, 'appendectomy stays without a target for this student');
     // typing the standard number again goes back to the standard (count 0, not none)
     r = await sup(t, supToken, 'targets', { candidate: 'S001', targets: { appendectomy: 12 } });
     assert.deepEqual(r.body.changed, ['appendectomy']);
     assert.deepEqual((await own()).at(-1), ['appendectomy', 0, false]);
     await adm(t, admin, 'set_standard_targets', { targets: { appendectomy: 15 } });
-    assert.deepEqual(currentTargets(t.s.db, 'S001'), { cs: 25, appendectomy: 15, laparotomy: 4 }, 'follows the standard again');
+    assert.deepEqual(currentTargets(t.s.db, 'S001'), { cs: 25, appendectomy: 15, hydrocele: 4 }, 'follows the standard again');
 
     // in the administrators' log
     const log = t.s.db.prepare("SELECT actor, target, detail FROM audit WHERE action = 'set_standard_targets'").all().map((x) => ({ ...x }));
@@ -937,7 +966,7 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
     assert.equal(entries[0], 'candidate,name,entry_id,performed_on,entered_on,hospital,procedure_id,procedure,role_id,role,performed,signed,signed_by,signed_at,'
       + 'sex,age_years,gravida,para,children_alive,induction,babies,'
       + 'baby_outcome,baby_presentation,baby_sex,baby_weight_g,baby_apgar1,baby_apgar5,baby2_outcome,baby2_presentation,baby2_sex,baby2_weight_g,baby2_apgar1,baby2_apgar5,'
-      + 'baby3_outcome,baby3_presentation,baby3_sex,baby3_weight_g,baby3_apgar1,baby3_apgar5,pph,shoulder_dystocia,side,mesh,urgency,cs_reason,anaesthesia,duration_min,blood_loss_ml,'
+      + 'baby3_outcome,baby3_presentation,baby3_sex,baby3_weight_g,baby3_apgar1,baby3_apgar5,pph,shoulder_dystocia,side,hernia_technique,mesh,urgency,cs_reason,anaesthesia,duration_min,blood_loss_ml,'
       + 'sapgar_blood,sapgar_map,sapgar_hr,cs_indication,surgical_apgar,followup_status,followup_mat_complication,followup_patient,followup_mother,followup_died_day,'
       + 'followup_death_cause,followup_wound_infection,followup_reoperation,followup_referral,followup_days_in_hospital,followup_complication,followup_baby,'
       + 'followup_baby_after,followup_baby_died_day,followup_baby2_after,followup_baby2_died_day,followup_baby3_after,followup_baby3_died_day,followup_on,followup_day');
@@ -974,12 +1003,12 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
     const procs = await get('procedures');
     assert.equal(procs[0], 'candidate,name,procedure_id,procedure,observing,assisting,surgeon_supervised,surgeon_independent,performed,total,signed,followup_done,followup_open');
     assert.ok(procs.includes("S001,\"'=HYPERLINK(\"\"x\"\")\",cs,Caesarean section,1,0,0,1,1,2,1,1,1"), procs.join('\n'));
-    assert.ok(procs.includes('S002,"Doe, Jane",appendectomy,Appendectomy,0,1,1,0,1,2,0,0,2'), procs.join('\n'));
+    assert.ok(procs.includes('S002,"Doe, Jane",appendectomy,Appendicectomy,0,1,1,0,1,2,0,0,2'), procs.join('\n'));
     assert.equal(procs.length, 3, 'header, S001 caesarean, S002 appendectomy');
 
     const hosp = await get('hospitals', ';');
     assert.equal(hosp[0], 'hospital;procedure_id;procedure;observing;assisting;surgeon_supervised;surgeon_independent;performed;total;signed;followup_done;followup_open;students');
-    assert.ok(hosp.includes('Masanga Hospital;appendectomy;Appendectomy;0;1;1;0;1;2;0;0;2;1'), hosp.join('\n'));
+    assert.ok(hosp.includes('Masanga Hospital;appendectomy;Appendicectomy;0;1;1;0;1;2;0;0;2;1'), hosp.join('\n'));
     assert.ok(hosp.includes('Bo Government Hospital;cs;Caesarean section;1;0;0;0;0;1;0;0;1;1'));
 
     // ---- progress per student: the targets in force (the newest per procedure; 0 removes one), performed and the share
@@ -992,9 +1021,9 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
     assert.equal((await adm(t, admin, 'set_standard_targets', { targets: { cs: 10, appendectomy: 3 } })).status, 200);
     prog = await get('progress');
     assert.deepEqual(prog.slice(1).filter((l) => l.startsWith('S001')), [
+      "S001,\"'=HYPERLINK(\"\"x\"\")\",appendectomy,Appendicectomy,3,0,0,0,0,standard,,2026-11-09",
       "S001,\"'=HYPERLINK(\"\"x\"\")\",cs,Caesarean section,5,1,20,0,1,supervisor,SUP-ANNA,2026-11-09",
-      "S001,\"'=HYPERLINK(\"\"x\"\")\",appendectomy,Appendectomy,3,0,0,0,0,standard,,2026-11-09",
-    ]);
+    ]); // in the order a supervisor sees the procedures (TARGET_PROCEDURES)
     assert.ok(prog.some((l) => /^S002,.*,cs,Caesarean section,10,.*,standard,,2026-11-09$/.test(l)), prog.join('\n'));
     assert.equal((await adm(t, admin, 'set_standard_targets', { targets: { cs: 0, appendectomy: 0 } })).status, 200); // as before
 
@@ -1025,7 +1054,8 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
     assert.ok(book.includes('entries,role_id,,supervised,"Surgeon, supervised (delivered, supervised)"'), 'a code per role');
     assert.ok(book.some((l) => l.startsWith('entries,followup_mat_complication,') && l.includes('No longer asked')), 'a question no longer asked says so');
     assert.ok(book.some((l) => l.startsWith('entries,cs_indication,') && l.includes('No longer asked')));
-    assert.ok(!book.some((l) => l.startsWith('entries,side,') && l.includes('No longer asked')), 'side is asked again');
+    assert.ok(book.some((l) => l.startsWith('entries,side,') && l.includes('No longer asked')), 'side is no longer asked (since 0.19)');
+    assert.ok(book.includes('entries,hernia_technique,,lichtenstein,Lichtenstein'), 'the new question, with its codes');
     assert.ok(explained.has('student_code'));
 
     assert.equal((await adm(t, admin, 'export', { kind: 'everything' })).status, 400);
