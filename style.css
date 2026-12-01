@@ -4,6 +4,7 @@
   --main: #1F5FAD; --main-dark: #123E73; --main-light: #E7EFF9;
   --main-hover: #1A5296; --main-press: #D0E0F4;
   --main-soft: #B4CDEC; --main-mid: #2F6DB8;
+  --chart-light: #86ADDE; /* the charts: observed or assisted, next to --main for performed (checked: one hue, light to dark, 2.3:1 on white) */
   --bg: #F6F5F1; --card: #fff; --ink: #1d1d1b; --muted: #5f5e5a; --line: #d3d1c7;
   --name: #2e2e2b; /* the names in lists (procedures, cases, students): a soft near-black, so they stand out without shouting */
   --warn-bg: #FAEEDA; --warn-ink: #633806; --ok-bg: #EAF3DE; --ok-ink: #27500A;
@@ -104,7 +105,8 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
 /* A supervisor's student page: one line at the top with a round arrow back, the candidate number and the name under
    it, and "Remove student" on the right (a little smaller than other buttons, so it all fits on a phone). */
 .detail-head { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
-.users-head { justify-content: flex-start; } /* Manage users: "Add users" and "Standard targets" on the left (no heading next to them; since 0.19.7) */
+.users-head { display: grid; gap: 10px; margin-bottom: 16px; } /* Manage users: "Add users", "Standard targets" under it, as wide as the page (since 0.20.0) */
+.users-head > .btn.ghost.page-btn { margin: 0; } /* the gap between them is the grid's */
 .detail-title { flex: 1; min-width: 0; }
 .detail-title h2 { margin: 0; }
 .detail-title .detail-name { margin: 0; }
@@ -354,12 +356,6 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; text-align: center; display: flex; flex-direction: column; }
 .stat strong { font-size: 30px; color: var(--main-dark); }
 .stat span { color: var(--muted); font-size: 14px; }
-/* Overview, Candidates: a batch's numbers in a row of four under its heading, without boxes (they are inside the
-   batch's card), a light line under them like the one under the heading. */
-.batch-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 16px; border-bottom: 1px solid #efede6; }
-.batch-stats .stat { border: 0; background: none; padding: 0; }
-.batch-stats .stat strong { font-size: 24px; }
-@media (max-width: 520px) { .batch-stats .stat span { font-size: 12px; } } /* "candidates" still fits in a quarter of a phone */
 /* Progress: under each heading one white card with a row per procedure (the one-card rule for lists, .list): the name
    and the count on top, the bar when there is a target, then observed and assisted in grey. */
 .prows { display: grid; gap: 8px; }
@@ -603,9 +599,6 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .setup-form .btn { margin-top: 8px; }
 .setup-form .checkrow { font-weight: 400; display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 0; }
 .note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
-/* an administrator's backup reminder: the text on the left, the button on the right (under it on a narrow phone) */
-.note.reminder { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 16px; padding: 10px 10px 10px 16px; }
-.note.reminder > span { flex: 1 1 180px; }
 /* A supervisor's student page, Progress: Set targets on top, then the procedures as the student sees them. */
 .set-targets { margin-bottom: 16px; } /* as much room under "Set targets" / "Change targets" as above it (under the three numbers, .stats) */
 .btn.ghost.set-targets { background: var(--card); } /* white, not see-through, like Add users and Account (hover and press still show) */
@@ -795,3 +788,41 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .sheet-head h3, .sheet > h3:first-of-type:not(.day-head):not(.card-head), .sheet-body > h3:first-of-type:not(.day-head):not(.card-head) {
   font-optical-sizing: none; font-variation-settings: "opsz" 18;
 }
+
+/* ---- Over time: the charts (overTime in ui.js, since 0.20.0) ---------------------------------------------------
+   One bar per month (dark: performed, light: observed or assisted, a 2 px gap between them, the top corners
+   rounded), the grid lines thin and light with their numbers on the left, the months under it (the first letter only
+   on a phone). A tap, the mouse or the keyboard on a month shows it in a small dark box above it. */
+.graph-setup { margin-bottom: 16px; } /* "What to show": a row per choice (Show, which one, Procedures, Role, Period), like the rows under More */
+.row-btn.opt[hidden] { display: none; } /* a choice the search left out */
+.opt-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; } /* a choice, with a grey line under it (a candidate's number) */
+.btn.ghost.page-btn { margin: 0 0 16px; background: var(--card); font-weight: 500; } /* a page's own wide white button: "View graphs" on the Overview, "Add users" and "Standard targets" on Manage users; white like "Not in the list?" */
+.chart { padding: 14px 16px 6px 12px; }
+.chart-plot { position: relative; height: 170px; margin: 8px 0 0 36px; border-bottom: 1px solid var(--line); }
+.chart-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #efede6; }
+.chart-grid > span { position: absolute; right: calc(100% + 8px); transform: translateY(-50%); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.chart-col { height: 100%; padding: 0; border: 0; border-radius: 0; background: none; display: flex; align-items: flex-end; justify-content: center; cursor: default; min-width: 0; }
+.chart-col:focus-visible { outline: 2px solid var(--main); outline-offset: -2px; }
+.chart-col:hover .chart-bar, .chart-col:focus-visible .chart-bar { filter: brightness(1.12); }
+.chart-bar { width: min(24px, 62%); display: flex; flex-direction: column; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.chart-bar .seg { flex: 1 1 0; min-height: 1px; }
+.seg-done, .key-done { background: var(--main); }
+.seg-other, .key-other { background: var(--chart-light); }
+.chart-x { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-left: 36px; padding-top: 4px; font-size: 13px; line-height: 1.3; color: var(--muted); text-align: center; }
+.chart-x .mo-short { display: none; }
+.chart-yr { display: block; font-size: 12px; }
+@media (max-width: 520px) { .chart-x .mo-long { display: none; } .chart-x .mo-short { display: inline; } }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 12px 16px 0; font-size: 15px; color: var(--muted); }
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.card.headed > p.chart-sum { padding: 4px 16px 14px; }
+.chart-tip { position: absolute; z-index: 2; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
+.chart-tip.start { transform: translateX(-20%); }
+.chart-tip.end { transform: translateX(-80%); }
+/* the line: 2 px whatever the size of the chart, a dot per month with a white ring, the last value written at its end */
+.chart-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.chart-line polyline { fill: none; stroke: var(--main); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--main); box-shadow: 0 0 0 2px var(--card); transform: translate(-50%, 50%); pointer-events: none; }
+.chart-end { position: absolute; transform: translate(-50%, -10px); font-size: 14px; font-weight: 600; color: var(--ink); pointer-events: none; white-space: nowrap; }
+.chart-end.end { transform: translate(-100%, -10px); }
+.chart-numbers > li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; font-size: 16px; }

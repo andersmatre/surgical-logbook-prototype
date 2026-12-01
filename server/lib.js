@@ -337,18 +337,29 @@ export function adminStats(db) {
   ).all();
   const students = db.prepare("SELECT candidate, display_name, disabled FROM users WHERE role = 'student' ORDER BY candidate").all();
   const activeSupervisors = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'supervisor' AND disabled = 0").get().n;
+  const standard = standardTargets(db);
 
   const performedRole = (r) => r === 'supervised' || r === 'independent';
   const byProcedure = new Map();
   const byStudent = new Map(students.map((u) => [u.candidate, {
     candidate: u.candidate, name: u.display_name, disabled: !!u.disabled, entries: 0, performed: 0, signed: 0, last_performed_on: null, by_procedure: {},
   }]));
+  // For the graphs (the administrator's Graphs page): how many cases per candidate, hospital, procedure, role and
+  // month the case was done, one row each, so the page can count them any way it is asked without asking again.
+  const cube = new Map();
+  const addToCube = (e, hospital) => {
+    const m = String(e.performed_on || '').slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(m)) return;
+    const key = JSON.stringify([e.student, hospital, e.procedure, e.role, m]);
+    cube.set(key, (cube.get(key) || 0) + 1);
+  };
   const byHospital = new Map();
   let signed = 0;
   for (const e of entries) {
     const hn = e.hospital || '(not recorded)';
     const hs = byHospital.get(hn) || { hospital: hn, entries: 0, performed: 0, students: new Set() };
     hs.entries += 1;
+    addToCube(e, hn);
     if (performedRole(e.role)) hs.performed += 1;
     hs.students.add(e.student);
     byHospital.set(hn, hs);
@@ -377,6 +388,11 @@ export function adminStats(db) {
     last_backup: db.prepare("SELECT MAX(at) AS at FROM audit WHERE action = 'backup'").get().at,
     hospitals: [...byHospital.values()].map((x) => ({ ...x, students: x.students.size })).sort((a, b) => b.entries - a.entries),
     students: [...byStudent.values()],
+    // [candidate, hospital, procedure, role, 'YYYY-MM', count] per combination that has a case
+    cube: [...cube].map(([key, n]) => [...JSON.parse(key), n]),
+    // the targets in force for each candidate who has any (the standard, with what a supervisor changed), for the
+    // line of how much of them is reached
+    targets: Object.fromEntries(students.map((u) => [u.candidate, currentTargets(db, u.candidate, standard)]).filter(([, t]) => Object.keys(t).length)),
   };
 }
 

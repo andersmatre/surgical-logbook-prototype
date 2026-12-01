@@ -841,6 +841,15 @@ test('the overview counts live entries per procedure and per candidate', async (
     assert.equal(s1.last_performed_on, '2026-10-05');
     assert.deepEqual(s1.by_procedure.cs, { performed: 1, total: 2 });
     assert.equal(r.students.find((s) => s.candidate === 'S003').entries, 0, 'candidates without entries are listed too');
+    // for the Graphs page: how many cases per candidate, hospital, procedure, role and month (the deleted one is not
+    // counted), and each candidate's targets
+    const h = a1.hospital;
+    assert.deepEqual([...r.cube].sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y))), [
+      ['S001', h, 'appendectomy', 'supervised', '2026-10', 1], ['S001', h, 'cs', 'independent', '2026-10', 1], ['S001', h, 'cs', 'observing', '2026-10', 1],
+      ['S002', h, 'cs', 'supervised', '2026-10', 1]]);
+    assert.deepEqual(r.targets, {}, 'no targets yet');
+    await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 5 } });
+    assert.deepEqual((await adm(t, admin, 'stats')).body.targets, { S001: { cs: 5 } }, 'only candidates who have targets');
   } finally { await t.s.close(); }
 });
 

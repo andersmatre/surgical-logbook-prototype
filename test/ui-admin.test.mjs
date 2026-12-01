@@ -95,11 +95,8 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.ok(stats.some((t) => /^3\s*cases/.test(t)), 'cases stat');
   assert.ok(stats.some((t) => /^1\s*hospitals/.test(t)), 'hospitals with at least one case');
   assert.ok(!stats.some((t) => /to sign/.test(t)), 'no "to sign" on the overview');
-  assert.match($('.note.reminder').textContent, /No backup has been taken yet\./, 'a reminder while there is data and no backup');
-  await click(byText('.note.reminder .change', 'Go to backup'), 400);
-  assert.equal($('.tab.on').textContent, 'More', 'the button opens More, where the backup is');
-  assert.ok(byText('.more-tab .card-head', 'Backup'));
-  await click(byText('.tab', 'Overview'), 400);
+  assert.equal($('.note.reminder'), null, 'no backup reminder on the overview: the backup is under More');
+  assert.equal($('.main .stats.four').nextElementSibling.textContent, 'View graphs', 'the graphs under the numbers, above the tabs');
   assert.deepEqual($$('.log-parts .ctab').map((b) => b.textContent), ['Candidates', 'Procedures', 'Hospitals']);
   assert.doesNotMatch($('.main').textContent, /created the candidate account/, 'recent changes are under More');
   assert.equal($('.log-parts .ctab.on').textContent, 'Candidates');
@@ -152,6 +149,55 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.search').value, 'masanga');
   assert.deepEqual($$('.ptile').map((t) => [t.querySelector('strong').textContent, t.querySelector('.pcount').textContent, t.querySelector('.proc-count').textContent]),
     [['Masanga Hospital', '3 cases', 'Performed 3 · 2 candidates']]);
+  assert.equal(byText('.ptile', 'Masanga Hospital').tagName, 'DIV', 'a hospital is not a button: its graph is on the Graphs page');
+  clean();
+
+  // ---- Graphs ("View graphs" at the top of the Overview, a page with an arrow back): the filters at the top choose
+  // what is counted (everyone, a batch, a candidate or a hospital; the procedures; the role; the period)
+  await click(byText('.btn', 'View graphs'), 100);
+  assert.equal($('.detail-title h2').textContent, 'Graphs');
+  // what to show: a row per choice in one card, the whole value shown, Change on the right
+  const filterValues = () => $$('.graph-setup .fact-text strong').map((x) => x.textContent);
+  const choice = (label) => $$('.graph-setup .fact').find((f) => f.querySelector('.fact-text > span').textContent === label).querySelector('.change');
+  assert.deepEqual(filterValues(), ['Everyone', 'All procedures', 'All roles', 'Last 12 months']);
+  assert.deepEqual($$('.main .card-head').map((x) => x.textContent), ['What to show', 'Cases per month'], 'no target line for everyone');
+  clean(); // without the target line, no stray "null" where it would be
+  await click(choice('Period'), 50);
+  await click(byText('.sheet .opt', '2026'), 50);
+  const october = () => $$('.chart-col').map((c) => c.getAttribute('aria-label')).find((l) => l.startsWith('October 2026'));
+  assert.equal(october(), 'October 2026: 3 cases, 3 performed');
+  await click(choice('Show'), 50);
+  assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['Everyone', 'A batch', 'A candidate', 'A hospital']);
+  await click(byText('.sheet .opt', 'A hospital'), 50);
+  assert.deepEqual(filterValues(), ['A hospital', 'Masanga Hospital', 'All procedures', 'All roles', '2026'], 'the first hospital; the other choices stay');
+  assert.equal(october(), 'October 2026: 3 cases, 3 performed');
+  await click(choice('Show'), 50);
+  await click(byText('.sheet .opt', 'A candidate'), 50);
+  assert.equal(filterValues()[1], 'CC1001');
+  assert.equal(october(), 'October 2026: 2 cases, 2 performed');
+  await click(choice('Procedures'), 50);
+  assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['All procedures', 'Surgeries', 'Deliveries', 'Appendicectomy', 'Caesarean section'],
+    'all, surgeries, deliveries, then the procedures this candidate has');
+  await click(byText('.sheet .opt', 'Caesarean section'), 50);
+  assert.equal(october(), 'October 2026: 1 case, 1 performed');
+  await click(choice('Role'), 50);
+  await click(byText('.sheet .opt', 'Observed'), 50);
+  assert.equal(october(), 'October 2026: 0 cases, 0 performed');
+  await click(choice('Show'), 50);
+  await click(byText('.sheet .opt', 'A batch'), 50);
+  assert.match($('.main').textContent, /No batch to show yet\./, 'none of these candidate numbers is a batch');
+  await click($('.back-btn'), 100);
+  assert.ok(byText('.btn', 'View graphs'), 'the arrow goes back to the overview');
+  // a long list of choices (candidates, hospitals, procedures) has a search, which finds the grey line (a number) too
+  const { openFilterSheet } = await import('../ui.js');
+  openFilterSheet('Candidate', Array.from({ length: 10 }, (_, i) => ({ label: `Name ${i}`, sub: `1997-03${'ABCDEFGHIJ'[i]}`, n: i, pick: () => {} })));
+  await wait(50);
+  assert.ok($('.sheet .search'), 'more than 8 choices: a search');
+  type($('.sheet .search'), '03c');
+  assert.deepEqual($$('.sheet .opt').filter((o) => !o.hidden).map((o) => o.querySelector('.opt-text').textContent), ['Name 21997-03C']);
+  type($('.sheet .search'), 'zzz');
+  assert.ok(!byText('.sheet p', 'No match.').hidden);
+  await click(byText('.sheet .btn', 'Cancel'), 50);
   clean();
   await click(byText('.tab', 'More'), 400);
   assert.match(byText('.card', 'Recent changes').textContent, /created the candidate account CC1001/, 'recent changes list under More');
@@ -165,7 +211,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.tab.on').textContent, 'Overview', 'opened from Overview');
   assert.ok(byText('.main .srow', 'CC1001'), 'the list is still under it');
   assert.deepEqual($$('#panel .stat').map((e) => [...e.children].map((c) => c.textContent).join(' ')), ['2 cases', '0 signed', '2 to sign']);
-  assert.deepEqual($$('#panel .log-parts .ctab').map((b) => b.textContent), ['Cases', 'Progress']);
+  assert.deepEqual($$('#panel .log-parts .ctab').map((b) => b.textContent), ['Cases', 'Over time', 'Progress']);
   assert.ok($('#panel .day-head'), 'a heading per week');
   const caseRows = $$('#panel .entry.tap');
   assert.equal(caseRows.length, 2);
@@ -200,7 +246,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.main h2'), null, 'no heading: the open tab at the top is the name of the page');
   assert.ok(byText('.users-head .btn', 'Add users'), '"Add users" stays at the top');
   // "Standard targets" beside it: the same pop-up as a supervisor's targets, for every student
-  assert.deepEqual($$('.users-head .btn').map((b) => b.textContent), ['Add users', 'Standard targets']);
+  assert.deepEqual($$('.users-head .btn').map((b) => b.textContent), ['Add users', 'Standard targets'], '"Add users" on top, "Standard targets" under it');
   await click(byText('.users-head .btn', 'Standard targets'), 200);
   assert.equal($('.sheet h3').textContent, 'Standard targets');
   assert.equal($('.sheet .targets-name').textContent, 'For every candidate');
@@ -274,7 +320,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($$('.srow').length, 4, 'back on the list');
 
   // ---- add students in bulk: one already exists. "Add users" on Manage users opens a page with an arrow back
-  await click(byText('.detail-head .btn', 'Add users'));
+  await click(byText('.users-head .btn', 'Add users'));
   assert.equal($('.detail-title h2').textContent, 'Add users');
   assert.equal($('.tab.on').textContent, 'Manage users', 'part of Manage users');
   assert.equal($('.back-btn').getAttribute('aria-label'), 'Back to the list of users');
@@ -542,7 +588,6 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal(Buffer.from(await saved[3].blob.arrayBuffer()).subarray(0, 15).toString(), 'SQLite format 3', 'a real database file');
   assert.match($('.main').textContent, /Last backup\s*just now/);
   await click(byText('.tab', 'Overview'));
-  assert.doesNotMatch($('.main').textContent, /No backup has been taken/, 'the reminder is gone after a backup');
   await click(byText('.tab', 'More'));
   await click(byText('.btn', 'Log out'), 100);
   await click(byText('.sheet .btn.danger', 'Log out'), 500);

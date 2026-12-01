@@ -10,7 +10,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, daysAgo, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, closeSheet, confirmSheet, caseRow, fact, privacyFact, advancedCard,
-  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard,
+  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard, overTime,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -294,11 +294,13 @@ function detailView() {
     signed: () => (signed.length
       ? h('ul', { class: 'list' }, signed.map((e) => caseRow(e, { who, tags: h('span', { class: 'tag ok' }, `Signed · ${e.sign.supervisor_name || e.sign.supervisor}`) })))
       : d.entries.length ? h('p', { class: 'muted' }, 'Nothing signed yet.') : none),
+    // the cases per month and how much of the targets is reached, over time (overTime in ui.js)
+    time: () => overTime({ key: `candidate:${d.candidate}`, rows: d.entries, targets: core.targets(d.events, d.standard) }),
     progress: () => progressPage(d),
   };
 
-  // To sign, Signed and Progress: tabs whose blue line slides to the tab that is tapped (segSwitch in ui.js)
-  const tabs = segSwitch('What to show about the candidate', [['sign', 'To sign'], ['signed', 'Signed'], ['progress', 'Progress']], sv.detailTab, (id) => { sv.detailTab = id; panelTop = true; draw(); });
+  // To sign, Signed, Over time and Progress: tabs whose blue line slides to the tab that is tapped (segSwitch in ui.js)
+  const tabs = segSwitch('What to show about the candidate', [['sign', 'To sign'], ['signed', 'Signed'], ['time', 'Over time'], ['progress', 'Progress']], sv.detailTab, (id) => { sv.detailTab = id; panelTop = true; draw(); });
   const body = (pages[sv.detailTab] || pages.sign)();
   return { head: head(tabs, h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed.length, 'signed'), stat(unsigned.length, 'to sign'))), body, action };
 }

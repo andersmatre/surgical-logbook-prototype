@@ -191,8 +191,8 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.match($('#panel').textContent, /Mohamed Kamara/, 'the name is still there after signing');
   assert.match($('.nav .badge').textContent, /^2$/, 'the badge counts what is still waiting');
   assert.equal(byText('.btn', 'Select cases to sign').disabled, true);
-  // the page has three tabs: To sign (open), Signed and Progress
-  assert.deepEqual($$('.ctab').map((x) => x.textContent), ['To sign', 'Signed', 'Progress']);
+  // the page has four tabs: To sign (open), Signed, Over time and Progress
+  assert.deepEqual($$('.ctab').map((x) => x.textContent), ['To sign', 'Signed', 'Over time', 'Progress']);
   assert.equal($('.ctab.on').textContent, 'To sign');
   assert.match($('.nav .tab.on').textContent, /My candidates/, 'a candidate\'s page is part of My candidates: that tab stays chosen');
   assert.equal($$('.entry .tag.ok').length, 0, 'the signed ones are under Signed');
@@ -257,6 +257,29 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   await click(byText('.sheet .btn', 'Save'), 700);
   assert.deepEqual(ptiles(), ['Caesarean section1 / 25', 'Appendicectomy1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'the removed target is gone');
   assert.equal($('.ctab.on').textContent, 'Progress', 'after saving, the Progress tab is still open');
+
+  // ---- Over time: the cases per month, and with targets how much of them is reached; Period chooses a year
+  await click(byText('.ctab', 'Over time'), 50);
+  assert.deepEqual($$('#panel .card-head').map((x) => x.textContent), ['What to show', 'Cases per month', 'Towards the targets']);
+  assert.ok(byText('#panel .fold summary', 'The numbers'), 'the same numbers as a list, folded away');
+  const choiceRow = (label) => $$('#panel .graph-setup .fact').find((f) => f.querySelector('.fact-text > span').textContent === label);
+  assert.deepEqual($$('#panel .graph-setup .fact-text').map((x) => x.textContent), ['ProceduresAll procedures', 'RoleAll roles', 'PeriodLast 12 months'], 'what to show: a row per choice, the whole value');
+  await click(choiceRow('Period').querySelector('.change'), 50);
+  assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['Last 12 months', '2026'], 'every year with a case');
+  await click(byText('.sheet .opt', '2026'), 50);
+  assert.equal(choiceRow('Period').querySelector('strong').textContent, '2026');
+  const cols = () => $$('#panel .chart-col').map((c) => c.getAttribute('aria-label'));
+  assert.equal(cols().length, 24, 'a column per month in each chart');
+  assert.ok(cols().includes('October 2026: 4 cases, 4 performed'), 'October: four cases, all performed');
+  assert.ok(cols().includes('October 2026: 4% of the targets'), 'one caesarean of 25');
+  const oct = $$('#panel .chart-col').find((c) => c.getAttribute('aria-label').startsWith('October 2026: 4 cases'));
+  assert.equal(oct.querySelectorAll('.seg-done').length, 1, 'the dark part: performed');
+  assert.equal(oct.querySelector('.seg-other'), null, 'nothing observed or assisted');
+  await click(oct, 20);
+  assert.equal($('#panel .chart-tip:not([hidden])').textContent, 'October 2026: 4 cases, 4 performed', 'a tap shows the month');
+  assert.match($('#panel .chart-sum').textContent, /^2026: 4 cases, 4 performed$/);
+  assert.match($('#panel').textContent, /4% of the targets reached by the end of 2026\./);
+  await click(byText('.ctab', 'Progress'), 50);
   // the student's tablet gets them with its next sync
   const targetsPulled = (await post('/api/sync', s1, { events: [], cursor: 0 })).events.filter((e) => e.type === 'target');
   assert.deepEqual(targetsPulled.map((e) => [e.procedure, e.count]), [['appendectomy', 10], ['cs', 30], ['appendectomy', 0], ['cs', 25]]);

@@ -4,7 +4,7 @@
 
 import * as api from './api.js';
 import {
-  PRIVACY, DETAIL_FIELDS, FOLLOWUP_FIELDS, TARGET_PROCEDURES, MAX_TARGET, procName, roleDone, roleDoneBy,
+  PRIVACY, DETAIL_FIELDS, FOLLOWUP_FIELDS, TARGET_PROCEDURES, MAX_TARGET, PROCEDURE_HEADINGS, findHeading, procName, roleDone, roleDoneBy,
   detailFieldsFor, followupFieldsFor, followUpLog, surgicalApgar, answerLabel,
 } from './config.js';
 import * as core from './core.js';
@@ -480,14 +480,33 @@ export function filterButton(label, value, on, onclick) {
 }
 
 // A pop-up with one big row per choice and how many it has; one tap chooses. options: [{ label, n, on, pick }].
-export function openFilterSheet(title, options, { tall = false } = {}) {
+// over: on top of a pop-up that is open (a graph's choices in a candidate's pop-up), so closing goes back to it.
+// o.sub: a small grey line under a choice (a candidate's number under the name), found by the search too. With more
+// than 8 choices a search at the top (a candidate, a hospital, a procedure), which narrows the list while typing.
+export function openFilterSheet(title, options, { tall = false, over = false, search = options.length > 8 } = {}) {
+  const rows = options.map((o) => {
+    const row = h('button', {
+      class: 'row-btn opt' + (o.on ? ' on' : ''), type: 'button', onclick: () => { closeSheet(); o.pick(); },
+    }, h('span', { class: 'opt-text' }, h('span', {}, o.label), o.sub ? h('span', { class: 'muted small' }, o.sub) : null), h('span', { class: 'opt-n' }, String(o.n)));
+    row.dataset.find = `${o.label} ${o.sub || ''}`.toLowerCase();
+    return row;
+  });
+  const none = h('p', { class: 'muted', hidden: true }, 'No match.');
+  const input = search ? h('input', { type: 'search', class: 'search', placeholder: 'Search', 'aria-label': `Search ${title.toLowerCase()}`, autocomplete: 'off' }) : null;
+  if (input) {
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      for (const row of rows) row.hidden = !!q && !row.dataset.find.includes(q);
+      none.hidden = rows.some((row) => !row.hidden);
+    });
+  }
   openSheet([
     h('h3', {}, title),
-    h('div', { class: 'plist' }, options.map((o) => h('button', {
-      class: 'row-btn opt' + (o.on ? ' on' : ''), type: 'button', onclick: () => { closeSheet(); o.pick(); },
-    }, h('span', {}, o.label), h('span', { class: 'opt-n' }, String(o.n))))),
+    input,
+    h('div', { class: 'plist' }, rows),
+    none,
     h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Cancel'),
-  ], { tall });
+  ].filter(Boolean), { tall: tall || search, over });
 }
 
 // ---- cases and procedures in lists ------------------------------------------------
@@ -540,6 +559,171 @@ export function procTile(name, count, sub, bar = null, cls = '') {
     bar ? h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(bar.of), 'aria-valuenow': String(bar.done), 'aria-label': name },
       h('div', { class: 'fill', style: `width:${Math.min(100, Math.round((bar.done / bar.of) * 100))}%` })) : null,
     h('div', { class: 'proc-count' }, sub));
+}
+
+// ---- over time: the charts (since 0.20.0) ----------------------------------------------------------
+// A candidate (administrator and supervisor), a hospital and a batch (administrator): one bar per month, dark for the
+// cases performed (surgeon, or delivered), light for those observed or assisted; for a candidate with targets, a
+// line of how much of the targets was reached. "Period" chooses the last 12 months or a year. Plain HTML with a little
+// SVG (no library, no build step), so the text stays its normal size on every screen. Colours: --main and
+// --chart-light in style.css, checked together for colour blindness and contrast (one hue, light to dark).
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (m) => `${MONTH_LONG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
+const periodName = (p) => (p === 'last12' ? 'Last 12 months' : p);
+const pct = (x) => `${Math.round(x * 100)}%`;
+
+// Round steps for the left axis, at most 4 between 0 and the top (never less than 4, so one case is not a full bar).
+function axisTicks(max) {
+  const m = Math.max(4, max);
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((s) => Math.ceil(m / s) <= 4) || Math.ceil(m / 4);
+  return Array.from({ length: Math.ceil(m / step) + 1 }, (_, i) => i * step);
+}
+
+// The frame both charts share: the grid lines with their numbers on the left, a column per month (a button, so a tap,
+// the mouse or the keyboard shows that month in a small box above it), and the months under it. content(i): what is
+// drawn in column i; marks: anything drawn over the columns (the line).
+function chartFrame({ months, ticks, fmt = String, label, content = () => null, tipAt, marks = null }) {
+  const top = ticks[ticks.length - 1];
+  const tip = h('div', { class: 'chart-tip', hidden: true });
+  const show = (i) => {
+    tip.textContent = label(i);
+    tip.hidden = false;
+    tip.style.left = `${((i + 0.5) / months.length) * 100}%`;
+    tip.style.bottom = `calc(${Math.min(100, (tipAt(i) / top) * 100)}% + 10px)`;
+    tip.className = `chart-tip${i < 2 ? ' start' : i > months.length - 3 ? ' end' : ''}`; // not cut off at the edges
+  };
+  const hide = () => { tip.hidden = true; };
+  const cols = months.map((m, i) => h('button', {
+    class: 'chart-col', type: 'button', 'aria-label': label(i),
+    onpointerenter: () => show(i), onpointerleave: hide, onfocus: () => show(i), onblur: hide, onclick: () => show(i),
+  }, content(i)));
+  return h('div', { class: 'chart' },
+    h('div', { class: 'chart-plot' },
+      ticks.map((t) => h('div', { class: 'chart-grid', style: `bottom:${(t / top) * 100}%` }, h('span', {}, fmt(t)))),
+      h('div', { class: 'chart-cols' }, cols),
+      marks, tip),
+    h('div', { class: 'chart-x', 'aria-hidden': 'true' }, months.map((m, i) => h('span', {},
+      h('span', { class: 'mo-long' }, MONTH_SHORT[Number(m.slice(5)) - 1]), h('span', { class: 'mo-short' }, MONTH_SHORT[Number(m.slice(5)) - 1][0]),
+      // the year under the first month and under every January
+      i === 0 || m.endsWith('-01') ? h('span', { class: 'chart-yr' }, m.slice(0, 4)) : null))));
+}
+
+function barChart(months, vals) {
+  const ticks = axisTicks(Math.max(0, ...vals.map((v) => v.total)));
+  const top = ticks[ticks.length - 1];
+  return chartFrame({
+    months, ticks,
+    label: (i) => `${monthName(months[i])}: ${cases(vals[i].total)}, ${vals[i].performed} performed`,
+    tipAt: (i) => vals[i].total,
+    // the light part (observed or assisted) on top of the dark part (performed), a 2 px gap between them
+    content: (i) => (vals[i].total ? h('span', { class: 'chart-bar', style: `height:${(vals[i].total / top) * 100}%` },
+      vals[i].total - vals[i].performed ? h('span', { class: 'seg seg-other', style: `flex-grow:${vals[i].total - vals[i].performed}` }) : null,
+      vals[i].performed ? h('span', { class: 'seg seg-done', style: `flex-grow:${vals[i].performed}` }) : null) : null),
+  });
+}
+
+function lineChart(months, shares) {
+  const known = shares.map((s, i) => [s, i]).filter(([s]) => s !== null);
+  const x = (i) => ((i + 0.5) / months.length) * 100;
+  const last = known[known.length - 1];
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'chart-line');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  line.setAttribute('points', known.map(([s, i]) => `${x(i)},${100 - s * 100}`).join(' '));
+  svg.append(line);
+  return chartFrame({
+    months, ticks: [0, 0.5, 1], fmt: pct,
+    label: (i) => (shares[i] === null ? `${monthName(months[i])}: not yet` : `${monthName(months[i])}: ${pct(shares[i])} of the targets`),
+    tipAt: (i) => shares[i] || 0,
+    marks: [svg,
+      ...known.map(([s, i]) => h('span', { class: 'chart-dot', style: `left:${x(i)}%;bottom:${s * 100}%` })),
+      // the value at the end of the line, the only number written on the chart
+      last ? h('span', { class: `chart-end${last[1] > months.length - 3 ? ' end' : ''}`, style: `left:${x(last[1])}%;bottom:${last[0] * 100}%` }, pct(last[0])) : null],
+  });
+}
+
+// What a graph counts, chosen with the filter buttons above it, kept per graph (key) while the app is open, so a new
+// sync does not reset it: the period ('last12' or a year), the procedures and the role (core.caseFilter).
+const graphChoice = new Map();
+const ROLE_CHOICES = [['all', 'All roles'], ['performed', 'Performed'], ['assisting', 'Assisted'], ['observing', 'Observed']];
+const procChoiceName = (p) => ({ all: 'All procedures', surgery: 'Surgeries', delivery: 'Deliveries' }[p] || (findHeading(p) ? findHeading(p).name : procName(p)));
+
+// rows: cases (entries) or rows of the administrator's table ({ procedure, role, month, n }; core.byMonth takes both).
+// targets: { procedure: number } for one candidate, or null: then a line of how much of them is reached, when all
+// procedures are counted. before: the page's own choices that come first ({ label, value, open }: the administrator's
+// Graphs page, Show and which one). Every choice is a row of one white card "What to show", like the rows under More:
+// the label small and grey, the whole value under it (nothing cut off), "Change" on the right; it scopes every chart
+// under it.
+export function overTime({ key, rows, targets = null, before = [] }) {
+  const wrap = h('div', { class: 'over-time' });
+  const draw = () => {
+    const c = { period: 'last12', procs: 'all', role: 'all', ...(graphChoice.get(key) || {}) };
+    const set = (change) => { graphChoice.set(key, { ...c, ...change }); draw(); };
+    const over = () => !!wrap.closest('#overlay'); // in a pop-up: the choices open on top of it
+    const all = core.byMonth(rows);
+    const periods = core.chartPeriods(all);
+    const period = periods.includes(c.period) ? c.period : 'last12';
+    const months = core.chartMonths(period);
+    const shown = rows.filter(core.caseFilter(c.procs, c.role));
+    const counts = core.byMonth(shown);
+    const vals = months.map((m) => counts[m] || { total: 0, performed: 0 });
+    const casesIn = (list) => list.reduce((n, e) => n + (Number.isInteger(e.n) ? e.n : 1), 0);
+    const inPeriod = (p) => core.chartMonths(p).reduce((n, m) => n + ((counts[m] && counts[m].total) || 0), 0);
+
+    // the procedures to choose: all, surgeries, deliveries, then every heading and procedure that has a case here,
+    // the most first
+    const byRole = rows.filter(core.caseFilter('all', c.role));
+    const used = new Map();
+    for (const e of byRole) used.set(e.procedure, (used.get(e.procedure) || 0) + (Number.isInteger(e.n) ? e.n : 1));
+    const headings = PROCEDURE_HEADINGS.map((x) => [x.id, x.ids.reduce((n, id) => n + (used.get(id) || 0), 0)]).filter(([, n]) => n);
+    const procOptions = [['all', casesIn(byRole)], ['surgery', casesIn(byRole.filter(core.caseFilter('surgery')))], ['delivery', casesIn(byRole.filter(core.caseFilter('delivery')))],
+      ...[...headings, ...used].sort((a, b) => b[1] - a[1] || procChoiceName(a[0]).localeCompare(procChoiceName(b[0])))];
+    const byProcs = rows.filter(core.caseFilter(c.procs, 'all'));
+
+    const choices = [
+      ...before.filter(Boolean),
+      { label: 'Procedures', value: procChoiceName(c.procs), open: () => openFilterSheet('Procedures',
+        procOptions.map(([p, n]) => ({ label: procChoiceName(p), n, on: p === c.procs, pick: () => set({ procs: p }) })), { tall: true, over: over() }) },
+      { label: 'Role', value: ROLE_CHOICES.find(([r]) => r === c.role)[1], open: () => openFilterSheet('Role',
+        ROLE_CHOICES.map(([r, label]) => ({ label, n: casesIn(byProcs.filter(core.caseFilter('all', r))), on: r === c.role, pick: () => set({ role: r }) })), { over: over() }) },
+      { label: 'Period', value: periodName(period), open: () => openFilterSheet('Period',
+        periods.map((p) => ({ label: periodName(p), n: inPeriod(p), on: p === period, pick: () => set({ period: p }) })), { over: over() }) },
+    ];
+    const setup = (list) => h('div', { class: 'card graph-setup' }, h('h3', { class: 'card-head' }, 'What to show'),
+      h('div', { class: 'facts plain' }, list.map((x) => fact(x.label, x.value,
+        h('button', { class: 'change', type: 'button', 'aria-label': `Change ${x.label.toLowerCase()}`, onclick: x.open }, 'Change')))));
+    if (!rows.length) { wrap.replaceChildren(setup(before.filter(Boolean)), h('p', { class: 'muted' }, 'Nothing has been logged yet.')); return; }
+
+    // the line of the targets: one candidate's, and only when every procedure is counted (a target is about all of them)
+    const shares = targets && c.procs === 'all' && (c.role === 'all' || c.role === 'performed') ? core.targetShare(rows, targets, months) : null;
+    // the plain line under the bars: the last 3 months, or the whole year
+    const span = period === 'last12' ? vals.slice(-3) : vals;
+    const sum = (k) => span.reduce((n, v) => n + v[k], 0);
+    const lastShare = shares && shares.filter((x) => x !== null).pop();
+    // .filter(Boolean): no target line is null, and replaceChildren would write null out as the text "null"
+    wrap.replaceChildren(...[
+      setup(choices),
+      headedCard('Cases per month',
+        h('div', { class: 'chart-legend' }, h('span', {}, h('i', { class: 'key key-done' }), 'Performed'), h('span', {}, h('i', { class: 'key key-other' }), 'Observed or assisted')),
+        barChart(months, vals),
+        h('p', { class: 'chart-sum' }, `${period === 'last12' ? 'Last 3 months' : period}: ${cases(sum('total'))}, ${sum('performed')} performed`)),
+      shares ? headedCard({ title: 'Towards the targets', note: 'Each procedure counts up to its target' },
+        lineChart(months, shares),
+        h('p', { class: 'chart-sum' }, lastShare === undefined ? 'Not started yet.' : `${pct(lastShare)} of the targets reached${period === 'last12' ? '' : ` by the end of ${period}`}.`)) : null,
+      // the same numbers without the chart: for reading out, and for those who prefer numbers
+      foldCard(`numbers:${key}`, 'The numbers', 'Every month as a list',
+        // the newest month first, like History
+        h('ul', { class: 'list chart-numbers' }, months.map((m, i) => h('li', {},
+          h('span', {}, monthName(m)),
+          h('span', { class: 'muted' }, [`${cases(vals[i].total)} · ${vals[i].performed} performed`, shares && shares[i] !== null ? ` · ${pct(shares[i])} of the targets` : ''].join('')))).reverse())),
+    ].filter(Boolean));
+  };
+  draw();
+  return wrap;
 }
 
 // Procedure ids in the order the supervisor sees them (TARGET_PROCEDURES); an id not in that list comes last.

@@ -19,7 +19,7 @@
 //
 // Administrators (accounts, overviews; they cannot sign and have no logbook):
 //   POST /api/admin/users       -> { users: [...] }
-//   POST /api/admin/stats       -> { totals, procedures, hospitals, students, last_backup }
+//   POST /api/admin/stats       -> { totals, procedures, hospitals, students, last_backup, cube, targets }
 //   POST /api/admin/audit       -> { log: [...] }
 //   POST /api/admin/create      { role, id, name? } -> { id, password }     (password is shown once)
 //   POST /api/admin/create_many { people: [{id, name?}] } -> { created: [{id, password}], skipped: [{id, reason}] }   (students)

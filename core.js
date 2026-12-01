@@ -5,7 +5,7 @@
 // from the log. This is what makes later server sync conflict-free: sync just
 // means "upload events the server has not seen".
 
-import { FOLLOWUP_FIELDS, answerLabel, shownAnswers, batchOf } from './config.js';
+import { FOLLOWUP_FIELDS, answerLabel, shownAnswers, batchOf, findProcedure, expandHeadings } from './config.js';
 
 const DB_VERSION = 2;
 let dbName = 'surgical-logbook';
@@ -259,6 +259,73 @@ export function progress(entries) {
     if (e.role === 'supervised' || e.role === 'independent') p.performed += 1;
   }
   return out;
+}
+
+// ---- graphs (overTime in ui.js) -------------------------------------------------------------------
+// Counted by the month the case was done, as 'YYYY-MM'. What is counted is either cases (an entry: `performed_on`)
+// or rows of the server's table for the administrator's Graphs page (adminStats in server/lib.js: `month` and `n`,
+// how many cases share that candidate, hospital, procedure, role and month); the functions take both.
+
+const performedRole = (r) => r === 'supervised' || r === 'independent';
+const monthOf = (e) => e.month || String(e.performed_on || '').slice(0, 7);
+const countOf = (e) => (Number.isInteger(e.n) ? e.n : 1);
+const isDeliveryId = (id) => !!(findProcedure(id) && findProcedure(id).delivery);
+
+// Which cases a graph counts. procs: 'all', 'surgery' (every operation, the caesarean too, as on the Overview),
+// 'delivery' (every way of giving birth), a heading id (its kinds) or a procedure id; role: 'all', 'performed'
+// (surgeon, or delivered), 'assisting' or 'observing'.
+export function caseFilter(procs = 'all', role = 'all') {
+  const kinds = String(procs).startsWith('h_') ? new Set(expandHeadings([procs])) : null;
+  const procOk = procs === 'all' ? () => true
+    : procs === 'surgery' ? (id) => !isDeliveryId(id) || id === 'cs'
+      : procs === 'delivery' ? isDeliveryId
+        : kinds ? (id) => kinds.has(id) : (id) => id === procs;
+  const roleOk = role === 'all' ? () => true : role === 'performed' ? performedRole : (r) => r === role;
+  return (e) => procOk(e.procedure) && roleOk(e.role);
+}
+
+// Cases per month: { 'YYYY-MM': { total, performed } }, only the months that have a case.
+export function byMonth(rows) {
+  const out = {};
+  for (const e of rows) {
+    const m = monthOf(e);
+    if (!/^\d{4}-\d{2}$/.test(m)) continue;
+    const c = out[m] || (out[m] = { total: 0, performed: 0 });
+    c.total += countOf(e);
+    if (performedRole(e.role)) c.performed += countOf(e);
+  }
+  return out;
+}
+
+// The 12 months a chart shows, oldest first: 'last12' is this month and the 11 before it; a year ('2025') is its
+// January to December.
+export function chartMonths(period, today = localDateISO()) {
+  if (period !== 'last12') return Array.from({ length: 12 }, (_, i) => `${period}-${String(i + 1).padStart(2, '0')}`);
+  const [y, m] = today.split('-').map(Number);
+  return Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y, m - 12 + i, 1)).toISOString().slice(0, 7));
+}
+
+// What can be chosen: the last 12 months, then every year that has a case, the newest first.
+export function chartPeriods(counts, today = localDateISO()) {
+  const years = [...new Set(Object.keys(counts).map((m) => m.slice(0, 4)))].filter((y) => y <= today.slice(0, 4));
+  return ['last12', ...years.sort().reverse()];
+}
+
+// How much of the targets was reached by the end of each month (0 to 1; null for a month still to come), a procedure
+// counted only up to its target, so many of one cannot make up for none of another. Today's targets for every month
+// (the targets in force then are not kept). null when there are no targets.
+export function targetShare(rows, targets, months, today = localDateISO()) {
+  const goal = Object.values(targets || {}).reduce((n, t) => n + t, 0);
+  if (!goal) return null;
+  const done = rows.filter((e) => performedRole(e.role) && targets[e.procedure] && monthOf(e))
+    .map((e) => [monthOf(e), e.procedure, countOf(e)]);
+  const now = today.slice(0, 7);
+  return months.map((m) => {
+    if (m > now) return null;
+    const count = {};
+    for (const [month, id, n] of done) if (month <= m) count[id] = (count[id] || 0) + n;
+    return Object.entries(targets).reduce((n, [id, t]) => n + Math.min(count[id] || 0, t), 0) / goal;
+  });
 }
 
 // The entries done this week, Monday to Sunday: the same week as "This week" in History.

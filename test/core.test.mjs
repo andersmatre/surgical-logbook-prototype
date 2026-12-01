@@ -208,6 +208,35 @@ test('batches: candidates who began in the same month together, the newest first
   assert.deepEqual(core.byBatch([]), []);
 });
 
+test('over time: cases per month, the months a chart shows, the periods to choose and the share of the targets', () => {
+  const e = (performed_on, role, procedure = 'cs') => ({ performed_on, role, procedure });
+  const list = [e('2026-01-05', 'supervised'), e('2026-01-20', 'observing'), e('2026-03-01', 'independent'),
+    e('2025-06-01', 'independent', 'appendectomy'), e('2025-06-02', 'assisting', 'appendectomy'), e(null, 'supervised')];
+  const counts = core.byMonth(list);
+  assert.deepEqual(counts, { '2026-01': { total: 2, performed: 1 }, '2026-03': { total: 1, performed: 1 }, '2025-06': { total: 2, performed: 1 } }, 'only months with a case; no date: left out');
+  // the server's table for the Graphs page: a row counts n cases
+  assert.deepEqual(core.byMonth([{ procedure: 'cs', role: 'supervised', month: '2026-01', n: 3 }, { procedure: 'cs', role: 'assisting', month: '2026-01', n: 2 }]), { '2026-01': { total: 5, performed: 3 } });
+  // which cases a graph counts: the procedures (all, surgeries, deliveries, a heading, one procedure) and the role
+  const kinds = [{ procedure: 'cs', role: 'supervised' }, { procedure: 'normal_delivery', role: 'observing' }, { procedure: 'ing_hernia', role: 'assisting' }, { procedure: 'appendectomy', role: 'independent' }];
+  const pick = (p, r) => kinds.filter(core.caseFilter(p, r)).map((x) => x.procedure);
+  assert.deepEqual(pick('all', 'all'), ['cs', 'normal_delivery', 'ing_hernia', 'appendectomy']);
+  assert.deepEqual(pick('surgery'), ['cs', 'ing_hernia', 'appendectomy'], 'a caesarean is an operation too');
+  assert.deepEqual(pick('delivery'), ['cs', 'normal_delivery'], 'and a way of giving birth');
+  assert.deepEqual(pick('h_hernia'), ['ing_hernia'], 'a heading: its kinds');
+  assert.deepEqual(pick('appendectomy'), ['appendectomy']);
+  assert.deepEqual(pick('all', 'performed'), ['cs', 'appendectomy'], 'performed: surgeon (or delivered), supervised or not');
+  assert.deepEqual(pick('all', 'observing'), ['normal_delivery']);
+  assert.deepEqual(core.chartMonths('last12', '2026-03-15'), ['2025-04', '2025-05', '2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03'], 'this month and the 11 before');
+  assert.deepEqual(core.chartMonths('2025')[0], '2025-01');
+  assert.equal(core.chartMonths('2025').length, 12);
+  assert.deepEqual(core.chartPeriods(counts, '2026-12-01'), ['last12', '2026', '2025'], 'the last 12 months, then each year with a case, newest first');
+  assert.deepEqual(core.chartPeriods({}, '2026-12-01'), ['last12']);
+  // a procedure counts up to its target: 3 caesareans do not make up for the missing appendicectomy
+  const share = core.targetShare([...list, e('2026-02-01', 'supervised'), e('2026-02-02', 'supervised')], { cs: 2, appendectomy: 2 }, core.chartMonths('2026'), '2026-04-10');
+  assert.deepEqual(share.slice(0, 5), [0.5, 0.75, 0.75, 0.75, null], 'by the end of each month; a month to come: null');
+  assert.equal(core.targetShare(list, {}, core.chartMonths('2026')), null, 'no targets: no line');
+});
+
 test('the procedure list: ids are valid and unique, every group and Log-tab button exists, roles are worded per procedure', async () => {
   const cfg = await import('../config.js');
   const ids = cfg.ALL_PROCEDURES.map((p) => p.id);

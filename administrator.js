@@ -9,7 +9,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, timeAgo, fmtDateTime, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, openSheet, closeSheet, confirmSheet, saveBlob, fact, privacyFact, advancedCard,
-  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard,
+  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -22,6 +22,7 @@ const fresh = () => ({
   tab: 'overview', users: null, stats: null, audit: null,
   loading: false, error: '', query: '', filter: 'all', addRole: 'student', draft: { ids: '', id: '', name: '' },
   adding: false, // Manage users: the page to add users is open (instead of the list)
+  graphs: null, // Overview: the Graphs page is open (instead of the overview): { show, batch, candidate, hospital }
   people: 'anonymous', // the spreadsheets: 'anonymous' (codes instead of people) or 'names'; anonymous at every login
   picked: new Set(), // the spreadsheets ticked on Download data (none at first)
   delim: getDelim(), // the spreadsheets: ';' (Excel in most of Europe) or ','; remembered on this device
@@ -95,6 +96,7 @@ function goTab(id) {
   ad.tab = id;
   ad.detail = null;
   ad.adding = false;
+  ad.graphs = null;
   setPageScroll(0);
   draw();
   if (FETCHED.includes(id) && !ad.loading) loadAll({ quiet: true });
@@ -159,11 +161,12 @@ const people = (n) => `${n} ${n === 1 ? 'candidate' : 'candidates'}`;
 const isDelivery = (id) => !!findProcedure(id)?.delivery;
 const isSurgery = (id) => !isDelivery(id) || id === 'cs';
 
-// The numbers at the top, then three tabs: Candidates (a row each by batch, tap for their page), and Procedures and Hospitals
-// (a tile each, the most cases first). The log of recent changes is under More.
+// The numbers, "View graphs" under them, then three tabs: Candidates (a row each by batch, tap for their page), and
+// Procedures and Hospitals (a tile each, the most cases first). The log of recent changes and the backup are under More.
 function overviewView() {
   const s = ad.stats;
   if (!s) return h('section', {}, h('p', { class: 'muted' }, 'Loading…'));
+  if (ad.graphs) return graphsView(s);
   const t = s.totals;
   const nothing = h('p', { class: 'muted' }, 'Nothing has been logged yet.');
   const lower = (q) => q.trim().toLowerCase();
@@ -184,13 +187,15 @@ function overviewView() {
         key: 'hospQuery', placeholder: 'Search hospital', items: s.hospitals,
         matches: (x, q) => x.hospital.toLowerCase().includes(lower(q)),
         item: (x) => procTile(x.hospital, cases(x.entries), `Performed ${x.performed} · ${people(x.students)}`, null, 'mid'),
+        // one card with the country as its heading: every hospital in the list is in Sierra Leone (config.js HOSPITALS)
+        sections: [['Sierra Leone', () => true]],
         noMatch: 'No hospital matches.',
       })
       : nothing),
   };
   return h('section', {}, // no heading: the open tab at the top (Overview) is the page's name
-    backupReminder(s),
     h('div', { class: 'stats four' }, stat(t.students, 'candidates'), stat(t.supervisors, 'supervisors'), stat(t.entries, 'cases'), stat(s.hospitals.filter((x) => x.hospital !== '(not recorded)').length, 'hospitals')), // hospitals with at least one case
+    h('button', { class: 'btn ghost wide page-btn', type: 'button', onclick: () => { ad.graphs = { show: 'all' }; setPageScroll(0); draw(); } }, 'View graphs'),
     switcher('overTab', [['students', 'Candidates'], ['procedures', 'Procedures'], ['hospitals', 'Hospitals']], 'What to show'),
     (pages[ad.overTab] || pages.students)());
 }
@@ -199,9 +204,9 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 // Every candidate as a row, like a supervisor's My candidates, with a search: the candidate number, the name, how many
 // cases and the day of the last one, and on the right how many wait for a signature. Grouped by batch (those who
-// began in the same month: core.byBatch), a white card each, the newest batch first, with the batch's numbers under
-// its heading (batchStats); the candidate numbers made another way last, under "No batch". The search narrows the rows
-// and leaves out a batch with none; the numbers stay those of the whole batch.
+// began in the same month: core.byBatch), a white card each, the newest batch first; the candidate numbers made
+// another way last, under "No batch". The search narrows the rows and leaves out a batch with none. A batch as a whole
+// over time: the Graphs page.
 function studentsPart(s) {
   if (!s.students.length) return h('p', { class: 'muted' }, 'No candidates yet. Add them under "Manage users".');
   const groups = core.byBatch(s.students);
@@ -213,7 +218,7 @@ function studentsPart(s) {
     const hit = (st) => st.candidate.includes(q) || (st.name || '').toUpperCase().replace(/\s+/g, '').includes(q);
     const cards = groups.map((g) => [g, g.list.filter(hit)]).filter(([, shown]) => shown.length)
       .map(([g, shown]) => (g.batch
-        ? headedCard({ title: `Batch ${g.batch.id}`, note: `Began ${MONTHS[g.batch.month - 1]} ${g.batch.year}` }, batchStats(g.list), h('ul', { class: 'list' }, shown.map(studentRow)))
+        ? headedCard({ title: `Batch ${g.batch.id}`, note: `Began ${MONTHS[g.batch.month - 1]} ${g.batch.year}` }, h('ul', { class: 'list' }, shown.map(studentRow)))
         : headedCard({ title: 'No batch', note: 'Not year-month and a letter' }, h('ul', { class: 'list' }, shown.map(studentRow)))));
     list.replaceChildren(...(cards.length ? cards : [h('p', { class: 'muted' }, 'No candidate matches. Check the name or the candidate number.')]));
   };
@@ -222,14 +227,58 @@ function studentsPart(s) {
   return [input, list];
 }
 
-// A batch as a whole, in a row of four under its heading: its candidates (the active ones, like the number at the top
-// of the page), their cases, how many of those they performed (surgeon, or delivered), and how many wait for a signature.
-function batchStats(list) {
-  const sum = (key) => list.reduce((n, st) => n + st[key], 0);
-  const active = list.filter((st) => !st.disabled).length;
-  return h('div', { class: 'batch-stats' },
-    stat(active, active === 1 ? 'candidate' : 'candidates'), stat(sum('entries'), 'cases'), stat(sum('performed'), 'performed'),
-    stat(sum('entries') - sum('signed'), 'to sign'));
+// ---- Graphs ----------------------------------------------------------------------------------------
+// A page of the Overview ("View graphs", with an arrow back), like Add users is a page of Manage users. The filters at
+// the top choose what is counted: everyone, a batch, a candidate or a hospital; then the procedures, the role and the
+// period (overTime in ui.js). The cases come as one table from the server (stats.cube: how many per candidate,
+// hospital, procedure, role and month), so a new graph or a new filter needs nothing new from the server.
+const SHOW_CHOICES = [['all', 'Everyone'], ['batch', 'A batch'], ['candidate', 'A candidate'], ['hospital', 'A hospital']];
+
+function graphsView(s) {
+  const g = ad.graphs;
+  const rows = (s.cube || []).map(([candidate, hospital, procedure, role, month, n]) => ({ candidate, hospital, procedure, role, month, n }));
+  const total = (list) => list.reduce((n, x) => n + x.n, 0);
+  const pick = (title, options) => openFilterSheet(title, options, { tall: options.length > 6 });
+  // the batches, candidates and hospitals to choose from: those with cases, the most first (batches: the newest first)
+  const batches = core.byBatch(s.students).filter((x) => x.batch).map((x) => [x.batch.id, `Batch ${x.batch.id}`, new Set(x.list.map((st) => st.candidate))]);
+  const candidates = s.students.map((st) => [st.candidate, st.name || st.candidate]).sort((a, b) => a[1].localeCompare(b[1]));
+  const hospitals = s.hospitals.map((x) => [x.hospital, x.hospital]);
+  const scoped = {
+    all: () => rows,
+    batch: () => { const b = batches.find(([id]) => id === g.batch); return b ? rows.filter((x) => b[2].has(x.candidate)) : []; },
+    candidate: () => rows.filter((x) => x.candidate === g.candidate),
+    hospital: () => rows.filter((x) => x.hospital === g.hospital),
+  };
+  // a choice that is gone (a batch without candidates now): the first one
+  if (g.show === 'batch' && !batches.some(([id]) => id === g.batch)) g.batch = batches[0] && batches[0][0];
+  if (g.show === 'candidate' && !candidates.some(([id]) => id === g.candidate)) g.candidate = candidates[0] && candidates[0][0];
+  if (g.show === 'hospital' && !hospitals.some(([id]) => id === g.hospital)) g.hospital = hospitals[0] && hospitals[0][0];
+  const set = (change) => { Object.assign(g, change); draw(); };
+
+  const showChoice = { label: 'Show', value: SHOW_CHOICES.find(([id]) => id === g.show)[1], open: () => pick('Show',
+    SHOW_CHOICES.map(([id, label]) => ({ label, n: id === 'all' ? total(rows) : { batch: batches, candidate: candidates, hospital: hospitals }[id].length, on: id === g.show, pick: () => set({ show: id }) }))) };
+  const which = {
+    batch: ['Batch', batches, g.batch, (id) => total(rows.filter((x) => batches.find(([b]) => b === id)[2].has(x.candidate)))],
+    candidate: ['Candidate', candidates, g.candidate, (id) => total(rows.filter((x) => x.candidate === id))],
+    hospital: ['Hospital', hospitals, g.hospital, (id) => total(rows.filter((x) => x.hospital === id))],
+  }[g.show];
+  // a candidate by name, with the number under it (the search finds both)
+  const subOf = (id, label) => (g.show === 'candidate' && label !== id ? id : null);
+  const whichChoice = which && which[1].length ? { label: which[0], value: (which[1].find(([id]) => id === which[2]) || [, ''])[1], open: () => pick(which[0],
+    which[1].map(([id, label]) => ({ label, sub: subOf(id, label), n: which[3](id), on: id === which[2], pick: () => set({ [g.show]: id }) }))) } : null;
+
+  const back = h('button', {
+    class: 'back-btn', type: 'button', 'aria-label': 'Back to the overview',
+    onclick: () => { ad.graphs = null; setPageScroll(0); draw(); },
+  });
+  return h('section', { class: 'graphs-tab' },
+    h('div', { class: 'detail-head' }, back, h('div', { class: 'detail-title' }, h('h2', {}, 'Graphs'))),
+    which && !which[1].length ? h('p', { class: 'muted' }, `No ${which[0].toLowerCase()} to show yet.`) : null,
+    overTime({
+      key: 'graphs', rows: scoped[g.show](), before: [showChoice, whichChoice],
+      // one candidate: the line of their targets too
+      targets: g.show === 'candidate' ? (s.targets || {})[g.candidate] || null : null,
+    }));
 }
 
 // A search field right under the switch, and under it the list, which narrows while typing.
@@ -265,15 +314,6 @@ function studentRow(st) {
 }
 
 // ---- downloads ---------------------------------------------------------------------------------
-
-function backupReminder(s) {
-  const days = s.last_backup ? (Date.now() - Date.parse(s.last_backup)) / 86400000 : Infinity;
-  if (days <= 7 || s.totals.entries === 0) return null;
-  // a row like "Show all" in History: the text on the left, a round outlined button on the right
-  return h('div', { class: 'note reminder' },
-    h('span', {}, s.last_backup ? `The last backup was ${Math.floor(days)} days ago.` : 'No backup has been taken yet.'),
-    h('button', { class: 'change', type: 'button', onclick: () => goTab('more') }, 'Go to backup'));
-}
 
 const today = () => core.localDateISO(); // in file names: the day on this device, like everywhere else
 
@@ -493,10 +533,12 @@ function detailView() {
         h('ul', { class: 'list' }, w.entries.map((e) => caseRow(e, { tags: signTag(e), who: name || d.candidate })))]) // whose case it is, first in its pop-up
       : none),
     // the standard for every student, with what a supervisor changed ("Standard: N" where it differs)
+    // the cases per month and how much of the targets is reached, over time (overTime in ui.js)
+    time: () => overTime({ key: `candidate:${d.candidate}`, rows: d.entries, targets: core.targets(d.events, d.standard) }),
     progress: () => procedureProgress(d.entries, d.events, { standard: d.standard, compare: true, note: 'Standard, or set by a supervisor', none: 'No targets yet. A supervisor sets them.' }),
   };
   // its own label: the switch on the Overview under the pop-up is drawn at the same time (segSwitch slides by label)
-  const tabs = segSwitch('What to show about the candidate', [['cases', 'Cases'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });
+  const tabs = segSwitch('What to show about the candidate', [['cases', 'Cases'], ['time', 'Over time'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });
   return {
     head: head(tabs, h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed, 'signed'), stat(d.entries.length - signed, 'to sign'))),
     body: (pages[ad.detailTab] || pages.cases)(),
@@ -543,11 +585,12 @@ function usersView() {
   };
   input.addEventListener('input', drawList);
   drawList();
-  // no heading (the open tab at the top, Manage users, is the page's name); at the top on the left "Add users", which
-  // opens the page to add users, and "Standard targets" (the targets for every candidate)
-  const head = h('div', { class: 'detail-head users-head' },
-    h('button', { class: 'btn ghost', type: 'button', onclick: () => { ad.adding = true; setPageScroll(0); draw(); } }, 'Add users'),
-    h('button', { class: 'btn ghost', type: 'button', onclick: openStandardTargets }, 'Standard targets'));
+  // no heading (the open tab at the top, Manage users, is the page's name); at the top "Add users", which opens the
+  // page to add users, and under it "Standard targets" (the targets for every candidate): wide white buttons like
+  // "View graphs" on the Overview (.page-btn)
+  const head = h('div', { class: 'users-head' },
+    h('button', { class: 'btn ghost wide page-btn', type: 'button', onclick: () => { ad.adding = true; setPageScroll(0); draw(); } }, 'Add users'),
+    h('button', { class: 'btn ghost wide page-btn', type: 'button', onclick: openStandardTargets }, 'Standard targets'));
   return h('section', {}, head, input,
     h('div', { class: 'filters one' }, filterButton('Show', show[1], ad.filter !== 'all', openShowFilter)),
     shown, list);
