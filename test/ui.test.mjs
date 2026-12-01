@@ -180,7 +180,9 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.equal($('.sheet h3').textContent, 'Laparotomy', 'back on the kinds');
   await click(byText('.sheet .btn', 'Close'));
   assert.equal($('#overlay.open'), null);
-  assert.equal($('.log-more').previousElementSibling, ops.closest('.card.headed'), 'the button for every other operation is right under the operations');
+  assert.equal($('.log-more').nextElementSibling, ops.closest('.card.headed'), 'the button for every other operation is at the top, right above the operations');
+  assert.equal($('.log-more').textContent, 'Not in the list? Click here to find another operation');
+  assert.equal($('.log-more'), $('.main section').firstElementChild);
 
   // ---- "Not in the list? Find another operation" lists every operation by group
   await click($('.log-more'));
@@ -213,22 +215,22 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   await click($('.layer.stacked > .scrim'), 50);
   assert.equal($('.layer.stacked'), null, 'the dark layer closes only the procedure too');
   assert.ok($('#overlay.open'));
-  // the button on the right puts an operation on the New case page, or takes it off again
+  // the button on the right puts an operation on the New case page ("home"), or takes it off again; it says what a tap does
   const homeBtn = (name) => byText('.sheet .pick-row', name).querySelector('.home-btn');
-  assert.equal(homeBtn('Hernia').textContent, 'On New case', 'a heading on the standard list');
+  assert.equal(homeBtn('Hernia').textContent, 'Remove from home', 'a heading on the standard list');
   assert.equal(homeBtn('Hernia').getAttribute('aria-pressed'), 'true');
-  assert.equal(homeBtn('Femoral hernia').textContent, 'Add to New case');
+  assert.equal(homeBtn('Femoral hernia').textContent, 'Add to home');
   search.value = 'lipoma';
   search.dispatchEvent(new window.Event('input'));
   await click(homeBtn('Excision of lipoma'), 100);
-  assert.equal(homeBtn('Excision of lipoma').textContent, 'On New case', 'it says so at once');
-  assert.match($('#toast').textContent, /Added to New case/);
+  assert.equal(homeBtn('Excision of lipoma').textContent, 'Remove from home', 'it says so at once');
+  assert.match($('#toast').textContent, /Added to home/);
   assert.equal($('.sheet .search').value, 'lipoma', 'the search stays as it was');
   search.value = 'debrid';
   search.dispatchEvent(new window.Event('input'));
   await click(homeBtn('Debridement (removing dead tissue)'), 100);
-  assert.equal(homeBtn('Debridement (removing dead tissue)').textContent, 'Add to New case');
-  assert.match($('#toast').textContent, /Taken off New case/);
+  assert.equal(homeBtn('Debridement (removing dead tissue)').textContent, 'Add to home');
+  assert.match($('#toast').textContent, /Removed from home/);
   search.value = 'caesarean';
   search.dispatchEvent(new window.Event('input'));
   assert.equal(byText('.sheet .pick-row', 'Caesarean section').querySelector('.home-btn'), null, 'always under Deliveries: no button');
@@ -414,7 +416,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   // ---- the More tab: account, supervisors, then the rarely needed things (your data too) folded away under "Advanced"
   assert.deepEqual($$('.more-tab > .card > .card-head, .more-tab > .card > .card-head-row > .card-head, .more-tab summary strong').map((x) => x.textContent), ['Account', 'Your supervisors', 'Advanced'], 'each heading inside its card');
   assert.match($('.more-tab .card-head-note').textContent, /^These supervisors can see your cases and sign them$/, 'on the heading line, no full stop');
-  assert.deepEqual($$('details.advanced h3').map((x) => x.textContent), ['New case page', 'Data on this device', 'About'], 'no separate "Your data" part');
+  assert.deepEqual($$('details.advanced h3').map((x) => x.textContent), ['Home', 'Data on this device', 'About'], 'no separate "Your data" part');
   assert.deepEqual($$('details.advanced .fact-text > span').map((x) => x.textContent), ['Operations', 'Cases', 'Waiting to be sent', 'Last sync', 'Version', 'Your data'],
     'the same rows as the account: label in bold, value under it; "Your data" is one row under About, with a button');
   assert.ok(!$('details.advanced').open, 'Advanced is folded when the tab is opened');
@@ -467,7 +469,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   await click(byText('.tab', 'More'));
   $('details.advanced').open = true;
   await click(byText('details.advanced .fact', 'Operations').querySelector('.change'));
-  assert.equal($('.sheet h3').textContent, 'Reset your operations?');
+  assert.equal($('.sheet h3').textContent, 'Reset home?');
   await click(byText('.sheet .btn', 'Reset'), 300);
   assert.equal(byText('details.advanced .fact', 'Operations').querySelector('strong').textContent, 'The standard list');
   assert.equal(byText('details.advanced .fact', 'Operations').querySelector('.change'), null, 'nothing to reset now');

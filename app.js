@@ -382,9 +382,10 @@ function logTab() {
   const list = (items) => h('div', { class: 'proc-list' }, items.map(homeEntry).map((p) => procRow(p, counts)));
   const mine = homeList(core.homeChoice(state.events));
   return h('section', {},
-    // no heading: the open tab at the top (New case) is the page's name
-    headedCard('Operations', mine.length ? list(mine) : h('p', { class: 'muted proc-empty' }, 'No operations here. Tap the button below to find one and add it.')),
-    h('button', { class: 'btn ghost wide log-more', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Find another operation'),
+    // no heading: the open tab at the top (New case) is the page's name. The button for every other operation first, so
+    // it is seen before the lists.
+    h('button', { class: 'btn ghost wide log-more', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Click here to find another operation'),
+    headedCard('Operations', mine.length ? list(mine) : h('p', { class: 'muted proc-empty' }, 'No operations here. Tap the button above to find one and add it to home.')),
     headedCard('Deliveries', list(LOG_DELIVERIES)));
 }
 
@@ -394,7 +395,7 @@ function openHeading(x, { over = false } = {}) {
   const counts = caseCounts();
   openSheet([
     h('h3', {}, x.name),
-    h('div', { class: 'proc-list' }, x.ids.map(findProcedure).map((p) => procRow(p, counts, { over: true }))),
+    h('div', { class: 'proc-list kinds' }, x.ids.map(findProcedure).map((p) => procRow(p, counts, { over: true }))),
     h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Close'),
   ], { over });
 }
@@ -409,7 +410,7 @@ async function saveHome(items) {
 // Every operation, under its group (as in CapaCare's logbook); the kinds of a heading (Hernia, Laparotomy, Amputation)
 // together under it. The search looks at the names of the operations, the headings and the groups, so "ortho" shows
 // the whole group. Tapping a name opens the new case (or the heading's kinds); the button on the right puts it on the
-// New case tab or takes it off again ("Add to New case" / "On New case"). The ways of giving birth are always under
+// New case tab (called "home" on the screen) or takes it off again ("Add to home" / "Remove from home"). The ways of giving birth are always under
 // Deliveries there, so they have no button.
 function openMoreProcedures() {
   const list = h('div', { class: 'plist' });
@@ -419,14 +420,14 @@ function openMoreProcedures() {
     const on = homeList(core.homeChoice(state.events)).includes(p.id);
     return h('button', {
       class: on ? 'home-btn on' : 'home-btn', type: 'button', 'aria-pressed': String(on),
-      'aria-label': `${on ? 'Take off New case' : 'Add to New case'}: ${p.name}`,
+      'aria-label': `${on ? 'Remove from home' : 'Add to home'}: ${p.name}`,
       onclick: async () => {
         const items = homeList(core.homeChoice(state.events));
         await saveHome(on ? items.filter((id) => id !== p.id) : [...items, p.id]);
         draw();
-        toast(on ? 'Taken off New case' : 'Added to New case', { sub: p.name });
+        toast(on ? 'Removed from home' : 'Added to home', { sub: p.name });
       },
-    }, on ? 'On New case' : 'Add to New case');
+    }, on ? 'Remove from home' : 'Add to home');
   };
   const row = (p, cls = '') => {
     const heading = !!findHeading(p.id);
@@ -460,7 +461,7 @@ function openMoreProcedures() {
   draw();
   openSheet([
     h('h3', {}, 'All operations'),
-    h('p', { class: 'muted pick-hint' }, 'Tap an operation to log it. "Add to New case" keeps it on your New case page.'),
+    h('p', { class: 'muted pick-hint' }, 'Tap an operation to log it. "Add to home" puts it on your New case page.'),
     input, list, h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Close')], { tall: true });
 }
 
@@ -972,7 +973,7 @@ function moreTab() {
     supervisorsCard(),
     // The things a student rarely needs are folded away, so the first screen stays short and simple.
     advancedCard([
-      ['New case page', [homeFact()]],
+      ['Home', [homeFact()]],
       ['Data on this device', [
         fact('Cases', m.entries_active),
         fact('Waiting to be sent', n),
@@ -988,10 +989,10 @@ function homeFact() {
   const reset = own ? h('button', {
     class: 'change', type: 'button',
     onclick: () => confirmSheet({
-      title: 'Reset your operations?',
-      text: 'The Operations list on New case goes back to the standard list. Your cases are not changed.',
+      title: 'Reset home?',
+      text: 'The operations on home (the New case page) go back to the standard list. Your cases are not changed.',
       action: 'Reset',
-      onAction: async () => { closeSheet(); await saveHome(null); toast('Operations list reset'); },
+      onAction: async () => { closeSheet(); await saveHome(null); toast('Home reset'); },
     }),
   }, 'Reset') : null;
   return fact('Operations', own ? 'Your own list' : 'The standard list', reset);

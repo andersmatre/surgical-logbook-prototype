@@ -18,7 +18,7 @@ You need internet for the first login on a tablet. After that the logbook also w
 Please try these in order. Do not ask anyone for help. If you get stuck, note where.
 
 1. Log the last procedure you did. (the "New case" tab: tap the procedure, tap your role, answer the questions you know, tap Save. If some are not answered, the app asks: tap "Save anyway" or "Go back".)
-2. Log two more procedures, one of them from "Not in the list? Find another operation" and one under Deliveries. In that list, tap "Add to New case" next to an operation you do often: it is then on your New case page, also on another tablet. (Under More, Advanced, "Reset" puts the standard list back.)
+2. Log two more procedures, one of them from "Not in the list? Click here to find another operation" and one under Deliveries. In that list, tap "Add to home" next to an operation you do often: it is then on your New case page, also on another tablet. (Under More, Advanced, "Reset" puts the standard list back.)
 3. Make a mistake on purpose and undo it.
 4. Switch on airplane mode. Log two procedures. Switch airplane mode off. Watch the top right: while cases wait it shows "Offline" or "N to sync"; after a short time the button disappears, which means everything is sent.
 5. Open "Progress" and look at your numbers.
