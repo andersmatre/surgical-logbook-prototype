@@ -9,7 +9,7 @@
 //   POST /api/sync       (auth) { events, cursor } -> { accepted, rejected, events, cursor, has_more, supervisors, name, db_id, standard_targets }
 //
 // Supervisors (every call checks that the student is assigned to the caller):
-//   POST /api/sup/students    -> { students: [{ candidate, name, entries, unsigned, since, last_received, last_logged }] }
+//   POST /api/sup/students    -> { students: [{ candidate, name, entries, unsigned, since, last_received, last_logged, target_share }] }
 //   POST /api/sup/candidates  -> { candidates: [{ candidate, name, mine, entries, last_received, last_logged }] } (to find students to add)
 //   POST /api/sup/assign      { candidate }
 //   POST /api/sup/unassign    { candidate }
@@ -41,7 +41,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   openDb, hashPassword, verifyPassword, sha256, normCandidate, validCandidate, validatePassword, validateEvent,
-  insertEvent, isSigned, signEntries, setTargets, standardTargets, setStandardTargets, InputError, assign, unassign, isAssigned, LookupError,
+  insertEvent, isSigned, signEntries, setTargets, standardTargets, currentTargets, targetShare, performedByProcedure, setStandardTargets, InputError, assign, unassign, isAssigned, LookupError,
   addUser, resetPassword, setDisabled, revokeSessions, generatePassword, ROLES, listUsers, adminStats, recentAudit,
   renameUser, exportCsv, EXPORT_KINDS, backupTo, databaseId, logAudit, deleteUser,
 } from './lib.js';
@@ -292,6 +292,9 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
          WHERE s.supervisor = ? AND u.disabled = 0
          ORDER BY unsigned DESC, s.student`,
       ).all(a.candidate);
+      // target_share: how much of the targets is reached, 0 to 1, or null without targets (since 0.20.14)
+      const standard = standardTargets(db);
+      for (const s of students) s.target_share = targetShare(currentTargets(db, s.candidate, standard), performedByProcedure(db, s.candidate));
       return send(res, 200, { students });
     }
 

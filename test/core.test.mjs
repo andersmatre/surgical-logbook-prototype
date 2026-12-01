@@ -235,6 +235,12 @@ test('over time: cases per month, the months a chart shows, the periods to choos
   const share = core.targetShare([...list, e('2026-02-01', 'supervised'), e('2026-02-02', 'supervised')], { cs: 2, appendectomy: 2 }, core.chartMonths('2026'), '2026-04-10');
   assert.deepEqual(share.slice(0, 5), [0.5, 0.75, 0.75, 0.75, null], 'by the end of each month; a month to come: null');
   assert.equal(core.targetShare(list, {}, core.chartMonths('2026')), null, 'no targets: no line');
+  // "No case in 6 months": the last case logged before the same day 6 months ago (31 Aug: 28 Feb, the month is shorter)
+  assert.equal(core.quietSince('2026-06-01', '2026-12-01'), false, 'exactly 6 months: not yet');
+  assert.equal(core.quietSince('2026-05-31', '2026-12-01'), true);
+  assert.equal(core.quietSince('2026-02-28', '2026-08-31'), false);
+  assert.equal(core.quietSince('2026-02-27', '2026-08-31'), true);
+  assert.equal(core.quietSince(null, '2026-12-01'), false, 'never logged: no tag (the row says "No cases yet")');
   // the same as cases, for the candidate's own graph: 2 of 4 target cases, then 3, and it never goes down
   const count = core.targetCount([...list, e('2026-02-01', 'supervised'), e('2026-02-02', 'supervised')], { cs: 2, appendectomy: 2 }, core.chartMonths('2026'), '2026-04-10');
   assert.equal(count.goal, 4);

@@ -271,7 +271,11 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   await click(byText('.sheet .btn', 'Save'), 700);
   assert.deepEqual(ptiles(), ['Caesarean section1 / 25', 'Appendicectomy1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'the removed target is gone');
   assert.equal($('.ctab.on').textContent, 'Progress', 'after saving, the Progress tab is still open');
-  // every role on the grey line of a procedure (since 0.20.4)
+  // the candidate's graph, in words for the supervisor (since 0.20.13), under Change targets
+  assert.deepEqual($$('#panel .card-head').map((x) => x.textContent), ['Towards the targets', 'Procedures with a target', 'Procedures without a target']);
+  assert.equal($('#panel .card-head-note').textContent, 'Only supervised or independent cases count towards the targets');
+  assert.equal($('#panel .goal-count').textContent, '1 of 25 target cases done');
+  assert.equal($('#panel .set-targets').nextElementSibling.querySelector('.card-head').textContent, 'Towards the targets', 'Change targets stays on top');
   // every role on one line, with a target or without (since 0.20.10)
   assert.equal($('#panel .ptile .proc-count').textContent, 'Observed 0 · Assisted 0 · Supervised 1 · Independent 0');
   // the student's tablet gets them with its next sync
@@ -308,6 +312,9 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   await click(byText('#panel .sheet-foot .btn', 'Close'), 500);
   assert.equal($('#panel.open'), null);
   assert.equal($$('.main .srow').length, 2);
+  // the tags on a candidate's row (since 0.20.14): no targets now, nothing logged long ago, so only what waits
+  assert.equal($('.main .srow .tag.goal'), null, 'no targets: no share of them');
+  assert.doesNotMatch($('.main').textContent, /No case in 6 months/);
   await click(byText('.srow', 'CC1001'), 500);
   assert.equal($('#panel .ctab.on').textContent, 'To sign');
   assert.equal(byText('#panel button', 'Remove'), undefined, 'no Remove in the pop-up: that is under Manage candidates');

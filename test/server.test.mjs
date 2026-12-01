@@ -849,7 +849,16 @@ test('the overview counts live entries per procedure and per candidate', async (
       ['S002', h, 'cs', 'supervised', '2026-10', 1]]);
     assert.deepEqual(r.targets, {}, 'no targets yet');
     await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 5 } });
-    assert.deepEqual((await adm(t, admin, 'stats')).body.targets, { S001: { cs: 5 } }, 'only candidates who have targets');
+    const after = (await adm(t, admin, 'stats')).body;
+    assert.deepEqual(after.targets, { S001: { cs: 5 } }, 'only candidates who have targets');
+    // how much of the targets each candidate has reached (since 0.20.14): one performed caesarean of 5; null without
+    // targets; and the day the last case was logged, for "No case in 6 months"
+    assert.equal(after.students.find((s) => s.candidate === 'S001').target_share, 0.2);
+    assert.equal(after.students.find((s) => s.candidate === 'S002').target_share, null);
+    assert.match(after.students.find((s) => s.candidate === 'S001').last_logged, /^\d{4}-\d{2}-\d{2}$/);
+    // the same number on a supervisor's My candidates
+    const mine = (await sup(t, supToken, 'students')).body.students;
+    assert.equal(mine.find((s) => s.candidate === 'S001').target_share, 0.2);
   } finally { await t.s.close(); }
 });
 

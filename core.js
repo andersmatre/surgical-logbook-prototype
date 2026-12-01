@@ -220,6 +220,18 @@ export function derive(events) {
 }
 
 // Whole days from one date ('YYYY-MM-DD') to another.
+// True when the last case was logged more than `months` months ago ('YYYY-MM-DD'; false when none was ever logged):
+// "No case in 6 months" on a candidate's row (since 0.20.14).
+export const QUIET_MONTHS = 6;
+export function quietSince(lastLogged, today = localDateISO(), months = QUIET_MONTHS) {
+  if (!lastLogged) return false;
+  const [y, m, d] = today.split('-').map(Number);
+  const back = new Date(Date.UTC(y, m - 1 - months, 1));
+  const last = new Date(Date.UTC(back.getUTCFullYear(), back.getUTCMonth() + 1, 0)).getUTCDate(); // 31 Aug - 6 months: 28 Feb
+  const limit = `${back.toISOString().slice(0, 8)}${String(Math.min(d, last)).padStart(2, '0')}`;
+  return lastLogged < limit;
+}
+
 export const daysBetween = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
 
 // Answers as one line of text, in the order of the fields: 'Anaesthesia: Spinal · Operation time: 45 minutes'.

@@ -10,7 +10,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, daysAgo, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, closeSheet, confirmSheet, caseRow, fact, privacyFact, advancedCard,
-  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard, batchCards,
+  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard, batchCards, progressChart, candidateTags,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -208,7 +208,8 @@ function studentsView() {
         h('span', { class: 'srow-main' },
           accountLines(s.candidate, s.name),
           h('span', { class: 'muted small' }, lastLogged(s))),
-        s.unsigned > 0 ? h('span', { class: 'tag warn' }, `${s.unsigned} to sign`) : s.entries ? h('span', { class: 'tag ok' }, 'All signed') : null));
+        // how much of the targets, "No case in 6 months", and what waits for a signature (candidateTags in ui.js)
+        candidateTags({ share: s.target_share, lastLogged: s.last_logged, toSign: s.unsigned, entries: s.entries })));
     const drawList = () => {
       sv.myQuery = input.value;
       const shown = list.filter(matches(input.value));
@@ -318,10 +319,14 @@ function detailView() {
 // The student's progress as the student sees it (procedureProgress in ui.js: the procedures with a target, then
 // those without one), with "Set targets" / "Change targets" at the top.
 // Where the student's target differs from the standard for every student, "Standard: N" is on its grey line.
+// Under the button the same graph as on the candidate's Progress (progressChart in ui.js, since 0.20.13), with "the
+// targets" instead of "your targets"; nothing without targets. (The cases and signed are in the heading of the pop-up.)
 function progressPage(d) {
-  const any = Object.keys(core.targets(d.events, d.standard)).length > 0;
+  const targets = core.targets(d.events, d.standard);
+  const any = Object.keys(targets).length > 0;
   return [
     h('button', { class: 'btn ghost wide set-targets', type: 'button', onclick: () => openTargets(d) }, any ? 'Change targets' : 'Set targets'),
+    progressChart(d.entries, targets, { title: 'Towards the targets', note: 'Only supervised or independent cases count towards the targets' }),
     procedureProgress(d.entries, d.events, {
       standard: d.standard, compare: true,
       note: 'The candidate sees these under Progress.', none: 'No targets yet. Set how many of each procedure the candidate should perform.',

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { createServer } from '../server/app.js';
-import { addUser, standardTargets } from '../server/lib.js';
+import { addUser, standardTargets, setStandardTargets } from '../server/lib.js';
 import { TARGET_PROCEDURES } from '../config.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -116,7 +116,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.main .batch-stats'), null);
   const row1 = byText('.srow', 'CC1001');
   assert.match(row1.textContent, /2 cases · last case 20 Oct/);
-  assert.equal(row1.querySelector('.tag').textContent, '2 to sign');
+  assert.equal(row1.querySelector('.tag'), null, 'no "to sign" or "All signed" on a row: an administrator does not sign (since 0.20.15); no targets here either');
   type($('.search'), 'cc 1002');
   assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC1002'], 'the search narrows the list');
   type($('.search'), 'zzz');
@@ -229,6 +229,15 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   await click(byText('#panel .ctab', 'Progress'));
   assert.match($('#panel').textContent, /No targets yet\. A supervisor sets them\./);
   assert.ok(byText('#panel .ptile', 'Appendicectomy'), 'procedures without a target');
+  assert.equal($('#panel .goal-top'), null, 'no targets: no graph');
+  // with a target: the same graph as on a supervisor's page of the candidate (since 0.20.17)
+  setStandardTargets(server.db, 'ADMIN-ANDERS', { appendectomy: 4 }, new Date().toISOString());
+  await click(byText('#panel .sheet-foot .btn', 'Close'), 400); // opened again, the candidate is fetched fresh
+  await click(byText('.main .srow', 'CC1001'), 500);
+  await click(byText('#panel .ctab', 'Progress'));
+  assert.equal($('#panel .card-head').textContent, 'Towards the targets');
+  assert.equal($('#panel .card-head-note').textContent, 'Only supervised or independent cases count towards the targets');
+  setStandardTargets(server.db, 'ADMIN-ANDERS', { appendectomy: 0 }, new Date().toISOString()); // as before, for the tests below
   // Account: the same pop-up as under Users, on top; "View" by Cases there just goes back to the student
   await click(byText('#panel .case-top .btn', 'Account'), 200);
   assert.ok(byText('#overlay .sheet .acct-title', 'Supervisors'));

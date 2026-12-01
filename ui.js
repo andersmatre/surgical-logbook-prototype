@@ -650,7 +650,9 @@ function lineChart(months, shares, label = (i) => (shares[i] === null ? `${month
 // over the last 12 months. Only cases that count towards a target (performed, each procedure up to its target), so the
 // line only goes up: a quiet month makes it flat, never lower. Above it the share in big, "N of M target cases" and,
 // when there is any, "+N this month". No choices: one number and one line. null without targets.
-export function progressChart(entries, targets) {
+// title and note: the candidate's own words by default; a supervisor's page of a candidate says "the targets"
+// (since 0.20.13).
+export function progressChart(entries, targets, { title = 'Towards your targets', note = 'Only supervised or independent cases count towards your targets' } = {}) {
   const months = core.chartMonths('last12');
   const t = core.targetCount(entries, targets, months);
   if (!t) return null;
@@ -658,7 +660,7 @@ export function progressChart(entries, targets) {
   const gained = now - t.done[t.done.length - 2];
   const shares = t.done.map((n) => (n === null ? null : n / t.goal));
   // the rule under the heading, where they look (cardHead)
-  return headedCard({ title: 'Towards your targets', note: 'Only supervised or independent cases count towards your targets' },
+  return headedCard({ title, note },
     h('div', { class: 'goal-top' },
       h('strong', { class: 'goal-pct' }, pct(now / t.goal)),
       h('div', { class: 'goal-text' },
@@ -757,6 +759,20 @@ const targetOrder = (ids) => {
 export function headedCard(title, ...body) {
   const head = typeof title === 'object' && title ? cardHead(title.title, title.note) : cardHead(title);
   return h('section', { class: 'card headed' }, head, body);
+}
+
+// The tags on the right of a candidate's row (a supervisor's My candidates, an administrator's Overview; since
+// 0.20.14), from left to right: "No case in 6 months" (when the last case was logged longer ago than that), how much
+// of the targets is reached ("62% of targets", light blue, when there are targets) and, for a supervisor (signing: true), "3 to sign" or
+// "All signed" (an administrator does not sign: no such tag since 0.20.15). disabled: only "Disabled".
+export function candidateTags({ share = null, lastLogged = null, toSign = 0, entries = 0, disabled = false, signing = true }) {
+  const tags = disabled ? [h('span', { class: 'tag' }, 'Disabled')] : [
+    // first, so it is the leftmost (since 0.20.16)
+    core.quietSince(lastLogged) ? h('span', { class: 'tag warn' }, `No case in ${core.QUIET_MONTHS} months`) : null,
+    share === null || share === undefined ? null : h('span', { class: 'tag goal' }, `${pct(share)} of targets`),
+    !signing ? null : toSign > 0 ? h('span', { class: 'tag warn' }, `${toSign} to sign`) : entries ? h('span', { class: 'tag ok' }, 'All signed') : null,
+  ].filter(Boolean);
+  return tags.length ? h('span', { class: 's-tags' }, tags) : null;
 }
 
 // Candidates by batch (those who began in the same month: core.byBatch), a white card each with "Batch 1997-03" and

@@ -9,7 +9,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, timeAgo, fmtDateTime, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, openSheet, closeSheet, confirmSheet, saveBlob, fact, privacyFact, advancedCard,
-  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime, batchCards,
+  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime, batchCards, candidateTags, progressChart,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -297,15 +297,14 @@ function searchable({ key, placeholder, items, matches, item, noMatch, caps = fa
 }
 
 function studentRow(st) {
-  const waiting = st.entries - st.signed;
   return h('li', {},
     h('button', { class: 'srow', onclick: () => openStudent(st.candidate) },
       h('span', { class: 'srow-main' },
         accountLines(st.candidate, st.name),
         h('span', { class: 'muted small' }, st.last_performed_on ? `${cases(st.entries)} · last case ${core.fmtDate(st.last_performed_on)}` : 'No cases yet')),
-      st.disabled ? h('span', { class: 'tag' }, 'Disabled')
-        : waiting > 0 ? h('span', { class: 'tag warn' }, `${waiting} to sign`)
-          : st.entries ? h('span', { class: 'tag ok' }, 'All signed') : null));
+      // how much of the targets and "No case in 6 months" (candidateTags in ui.js); no "to sign": an administrator
+      // does not sign (since 0.20.15)
+      candidateTags({ share: st.target_share, lastLogged: st.last_logged, disabled: st.disabled, signing: false })));
 }
 
 // ---- downloads ---------------------------------------------------------------------------------
@@ -529,7 +528,11 @@ function detailView() {
       : none),
     // the standard for every student, with what a supervisor changed ("Standard: N" where it differs). No "Over
     // time" tab (removed in 0.20.4): the graphs are on the Graphs page.
-    progress: () => procedureProgress(d.entries, d.events, { standard: d.standard, compare: true, note: 'Standard, or set by a supervisor', none: 'No targets yet. A supervisor sets them.' }),
+    // the same graph as on a supervisor's page of the candidate (progressChart in ui.js, since 0.20.17), then the procedures
+    progress: () => [
+      progressChart(d.entries, core.targets(d.events, d.standard), { title: 'Towards the targets', note: 'Only supervised or independent cases count towards the targets' }),
+      procedureProgress(d.entries, d.events, { standard: d.standard, compare: true, note: 'Standard, or set by a supervisor', none: 'No targets yet. A supervisor sets them.' }),
+    ],
   };
   // its own label: the switch on the Overview under the pop-up is drawn at the same time (segSwitch slides by label)
   const tabs = segSwitch('What to show about the candidate', [['cases', 'Cases'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });

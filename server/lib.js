@@ -332,6 +332,7 @@ export function adminStats(db) {
   const entries = db.prepare(
     `SELECT e.owner AS student, json_extract(e.payload, '$.procedure') AS procedure, json_extract(e.payload, '$.role') AS role,
             json_extract(e.payload, '$.performed_on') AS performed_on, json_extract(e.payload, '$.hospital') AS hospital,
+            json_extract(e.payload, '$.entered_on') AS entered_on,
             EXISTS (SELECT 1 FROM events g WHERE g.owner = e.owner AND g.type = 'sign' AND g.target = e.id) AS signed
      FROM events e WHERE e.type = 'entry' AND ${NOT_VOIDED}`,
   ).all();
@@ -342,7 +343,7 @@ export function adminStats(db) {
   const performedRole = (r) => r === 'supervised' || r === 'independent';
   const byProcedure = new Map();
   const byStudent = new Map(students.map((u) => [u.candidate, {
-    candidate: u.candidate, name: u.display_name, disabled: !!u.disabled, entries: 0, performed: 0, signed: 0, last_performed_on: null, by_procedure: {},
+    candidate: u.candidate, name: u.display_name, disabled: !!u.disabled, entries: 0, performed: 0, signed: 0, last_performed_on: null, last_logged: null, target_share: null, by_procedure: {},
   }]));
   // For the graphs (the administrator's Graphs page): how many cases per candidate, hospital, procedure, role and
   // month the case was done, one row each, so the page can count them any way it is asked without asking again.
@@ -377,11 +378,18 @@ export function adminStats(db) {
     if (e.signed) { st.signed += 1; signed += 1; }
     if (performedRole(e.role)) st.performed += 1;
     if (!st.last_performed_on || e.performed_on > st.last_performed_on) st.last_performed_on = e.performed_on;
+    if (e.entered_on && (!st.last_logged || e.entered_on > st.last_logged)) st.last_logged = e.entered_on; // the day it was logged on the tablet
     const cell = st.by_procedure[e.procedure] || (st.by_procedure[e.procedure] = { performed: 0, total: 0 });
     cell.total += 1;
     if (performedRole(e.role)) cell.performed += 1;
   }
   const active = students.filter((u) => !u.disabled).length;
+  // the targets in force for each candidate who has any (the standard, with what a supervisor changed), and how much
+  // of them each has reached (target_share on the candidate's row, since 0.20.14)
+  const targetsOf = Object.fromEntries(students.map((u) => [u.candidate, currentTargets(db, u.candidate, standard)]).filter(([, t]) => Object.keys(t).length));
+  for (const st of byStudent.values()) {
+    if (targetsOf[st.candidate]) st.target_share = targetShare(targetsOf[st.candidate], Object.fromEntries(Object.entries(st.by_procedure).map(([id, c]) => [id, c.performed])));
+  }
   return {
     totals: { students: active, supervisors: activeSupervisors, entries: entries.length, signed, unsigned: entries.length - signed },
     procedures: [...byProcedure.values()].map((p) => ({ ...p, students: p.students.size })).sort((a, b) => b.total - a.total),
@@ -390,9 +398,8 @@ export function adminStats(db) {
     students: [...byStudent.values()],
     // [candidate, hospital, procedure, role, 'YYYY-MM', count] per combination that has a case
     cube: [...cube].map(([key, n]) => [...JSON.parse(key), n]),
-    // the targets in force for each candidate who has any (the standard, with what a supervisor changed), for the
-    // line of how much of them is reached
-    targets: Object.fromEntries(students.map((u) => [u.candidate, currentTargets(db, u.candidate, standard)]).filter(([, t]) => Object.keys(t).length)),
+    // the targets per candidate, for the line of how much of them is reached (the Graphs page)
+    targets: targetsOf,
   };
 }
 
@@ -791,6 +798,26 @@ function resolveTargets(standard, own) {
 
 // The targets now in force for a student, { procedure: number }: the standard, with the supervisor's changes.
 export const currentTargets = (db, owner, standard = standardTargets(db)) => resolveTargets(standard, ownTargetEvents(db, owner));
+
+// How much of the targets is reached, 0 to 1 (null without targets): the cases performed (supervised or independent),
+// each procedure counted only up to its target, out of the sum of the targets. The same as core.targetCount on the
+// tablet for this month. performed: { procedure: how many performed }. A candidate's row on a supervisor's My candidates
+// and an administrator's Overview (since 0.20.14).
+export function targetShare(targets, performed) {
+  const goal = Object.values(targets).reduce((n, t) => n + t, 0);
+  if (!goal) return null;
+  return Object.entries(targets).reduce((n, [id, t]) => n + Math.min(performed[id] || 0, t), 0) / goal;
+}
+
+// The cases each procedure was performed (supervised or independent) by one student, not counting deleted ones.
+export function performedByProcedure(db, owner) {
+  const rows = db.prepare(
+    `SELECT json_extract(e.payload, '$.procedure') AS procedure, COUNT(*) AS n FROM events e
+     WHERE e.owner = ? AND e.type = 'entry' AND json_extract(e.payload, '$.role') IN ('supervised', 'independent') AND ${NOT_VOIDED}
+     GROUP BY procedure`,
+  ).all(owner);
+  return Object.fromEntries(rows.map((r) => [r.procedure, r.n]));
+}
 
 // { procedure id: number } as sent by a supervisor or an administrator. All or nothing: one unknown procedure or a
 // number out of range refuses the whole request.
