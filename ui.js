@@ -509,6 +509,53 @@ export function openFilterSheet(title, options, { tall = false, over = false, se
   ].filter(Boolean), { tall: tall || search, over });
 }
 
+// Like openFilterSheet, but several can be chosen (a graph's roles, since 0.20.31): one big row per choice with how
+// many it has, a tap ticks or unticks it (light blue when ticked, with a tick on the left); "All roles" at the top
+// unticks them all, which means all. Cancel and Show at the bottom; Show calls onApply with the ids ticked ([]: all).
+// options: [{ id, label, n, on }].
+// With more than 8 choices (the procedures) a search at the top, like openFilterSheet's; what is ticked stays ticked
+// while the search hides it.
+export function openMultiSheet(title, options, { allLabel, allN, onApply, over = false, search = options.length > 8 }) {
+  const picked = new Set(options.filter((o) => o.on).map((o) => o.id));
+  const allRow = h('button', { class: 'row-btn opt', type: 'button' },
+    h('span', { class: 'opt-text' }, h('span', {}, allLabel)), h('span', { class: 'opt-n' }, String(allN)));
+  const rows = options.map((o) => {
+    const row = h('button', { class: 'row-btn opt multi', type: 'button' },
+      h('span', { class: 'opt-text' }, h('span', {}, o.label)), h('span', { class: 'opt-n' }, String(o.n)));
+    row.dataset.find = o.label.toLowerCase();
+    row.addEventListener('click', () => { if (picked.has(o.id)) picked.delete(o.id); else picked.add(o.id); paint(); });
+    return [o.id, row];
+  });
+  const none = h('p', { class: 'muted', hidden: true }, 'No match.');
+  const input = search ? h('input', { type: 'search', class: 'search', placeholder: 'Search', 'aria-label': `Search ${title.toLowerCase()}`, autocomplete: 'off' }) : null;
+  if (input) {
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      allRow.hidden = !!q;
+      for (const [, row] of rows) row.hidden = !!q && !row.dataset.find.includes(q);
+      none.hidden = rows.some(([, row]) => !row.hidden);
+    });
+  }
+  const paint = () => {
+    allRow.classList.toggle('on', picked.size === 0);
+    allRow.setAttribute('aria-pressed', String(picked.size === 0));
+    for (const [id, row] of rows) { row.classList.toggle('on', picked.has(id)); row.setAttribute('aria-pressed', String(picked.has(id))); }
+  };
+  allRow.addEventListener('click', () => { picked.clear(); paint(); });
+  paint();
+  openSheet([
+    h('h3', {}, title),
+    h('p', { class: 'muted small' }, 'Choose one or more.'),
+    input,
+    h('div', { class: 'plist' }, allRow, rows.map(([, row]) => row)),
+    none,
+    h('div', { class: 'sheet-foot' },
+      h('button', { class: 'btn ghost', type: 'button', onclick: closeSheet }, 'Cancel'),
+      // in the order of the list, so the value reads the same every time
+      h('button', { class: 'btn save', type: 'button', onclick: () => { closeSheet(); onApply(options.map((o) => o.id).filter((id) => picked.has(id))); } }, 'Show')),
+  ].filter(Boolean), { over, tall: search });
+}
+
 // ---- cases and procedures in lists ------------------------------------------------
 
 // Signed (green), or Not signed yet (grey: waiting is normal, not a warning).
@@ -690,14 +737,19 @@ const procChoiceName = (p) => ({ all: 'All procedures', surgery: 'Surgeries', de
 export function overTime({ key, rows, targets = null, before = [] }) {
   const wrap = h('div', { class: 'over-time' });
   const draw = () => {
-    const c = { period: 'last12', procs: 'all', role: 'all', ...(graphChoice.get(key) || {}) };
+    const c = { period: 'last12', procs: [], role: [], ...(graphChoice.get(key) || {}) };
+    // the roles and the procedures chosen, each a list; empty: all (several roles at once since 0.20.31, several
+    // procedures since 0.20.32)
+    const asList = (x) => (Array.isArray(x) ? x : x === 'all' ? [] : [x]);
+    const roles = asList(c.role);
+    const procs = asList(c.procs);
     const set = (change) => { graphChoice.set(key, { ...c, ...change }); draw(); };
     const over = () => !!wrap.closest('#overlay'); // in a pop-up: the choices open on top of it
     const all = core.byMonth(rows);
     const periods = core.chartPeriods(all);
     const period = periods.includes(c.period) ? c.period : 'last12';
     const months = core.chartMonths(period);
-    const shown = rows.filter(core.caseFilter(c.procs, c.role));
+    const shown = rows.filter(core.caseFilter(procs, roles));
     const counts = core.byMonth(shown);
     const vals = months.map((m) => counts[m] || { total: 0, performed: 0, supervised: 0, independent: 0 });
     const casesIn = (list) => list.reduce((n, e) => n + (Number.isInteger(e.n) ? e.n : 1), 0);
@@ -705,20 +757,24 @@ export function overTime({ key, rows, targets = null, before = [] }) {
 
     // the procedures to choose: all, surgeries, deliveries, then every heading and procedure that has a case here,
     // the most first
-    const byRole = rows.filter(core.caseFilter('all', c.role));
+    const byRole = rows.filter(core.caseFilter('all', roles));
     const used = new Map();
     for (const e of byRole) used.set(e.procedure, (used.get(e.procedure) || 0) + (Number.isInteger(e.n) ? e.n : 1));
     const headings = PROCEDURE_HEADINGS.map((x) => [x.id, x.ids.reduce((n, id) => n + (used.get(id) || 0), 0)]).filter(([, n]) => n);
-    const procOptions = [['all', casesIn(byRole)], ['surgery', casesIn(byRole.filter(core.caseFilter('surgery')))], ['delivery', casesIn(byRole.filter(core.caseFilter('delivery')))],
+    const procOptions = [['surgery', casesIn(byRole.filter(core.caseFilter('surgery')))], ['delivery', casesIn(byRole.filter(core.caseFilter('delivery')))],
       ...[...headings, ...used].sort((a, b) => b[1] - a[1] || procChoiceName(a[0]).localeCompare(procChoiceName(b[0])))];
-    const byProcs = rows.filter(core.caseFilter(c.procs, 'all'));
+    const byProcs = rows.filter(core.caseFilter(procs, 'all'));
 
     const choices = [
       ...before.filter(Boolean),
-      { label: 'Procedures', value: procChoiceName(c.procs), open: () => openFilterSheet('Procedures',
-        procOptions.map(([p, n]) => ({ label: procChoiceName(p), n, on: p === c.procs, pick: () => set({ procs: p }) })), { tall: true, over: over() }) },
-      { label: 'Role', value: ROLE_CHOICES.find(([r]) => r === c.role)[1], open: () => openFilterSheet('Role',
-        ROLE_CHOICES.map(([r, label]) => ({ label, n: casesIn(byProcs.filter(core.caseFilter('all', r))), on: r === c.role, pick: () => set({ role: r }) })), { over: over() }) },
+      // several procedures can be chosen together (since 0.20.32): "Appendicectomy, Caesarean section"
+      { label: 'Procedures', value: procs.length ? procs.map(procChoiceName).join(', ') : 'All procedures', open: () => openMultiSheet('Procedures',
+        procOptions.map(([p, n]) => ({ id: p, label: procChoiceName(p), n, on: procs.includes(p) })),
+        { allLabel: 'All procedures', allN: casesIn(byRole), over: over(), onApply: (ids) => set({ procs: ids }) }) },
+      // several roles can be chosen together (since 0.20.31): "Independent, Supervised"
+      { label: 'Role', value: roles.length ? ROLE_CHOICES.filter(([r]) => roles.includes(r)).map(([, label]) => label).join(', ') : 'All roles', open: () => openMultiSheet('Role',
+        ROLE_CHOICES.filter(([r]) => r !== 'all').map(([r, label]) => ({ id: r, label, n: casesIn(byProcs.filter(core.caseFilter('all', r))), on: roles.includes(r) })),
+        { allLabel: 'All roles', allN: casesIn(byProcs), over: over(), onApply: (ids) => set({ role: ids }) }) },
       { label: 'Period', value: periodName(period), open: () => openFilterSheet('Period',
         periods.map((p) => ({ label: periodName(p), n: inPeriod(p), on: p === period, pick: () => set({ period: p }) })), { over: over() }) },
     ];
@@ -728,7 +784,9 @@ export function overTime({ key, rows, targets = null, before = [] }) {
     if (!rows.length) { wrap.replaceChildren(setup(before.filter(Boolean)), h('p', { class: 'muted' }, 'Nothing has been logged yet.')); return; }
 
     // the line of the targets: one candidate's, and only when every procedure is counted (a target is about all of them)
-    const shares = targets && c.procs === 'all' && c.role === 'all' ? core.targetShare(rows, targets, months) : null;
+    // also with exactly supervised and independent chosen: those are the cases that count towards a target
+    const countsTowards = !roles.length || (roles.length === 2 && roles.includes('supervised') && roles.includes('independent'));
+    const shares = targets && !procs.length && countsTowards ? core.targetShare(rows, targets, months) : null;
     // the plain line under the bars: the last 3 months, or the whole year
     const span = period === 'last12' ? vals.slice(-3) : vals;
     const sum = (k) => span.reduce((n, v) => n + v[k], 0);

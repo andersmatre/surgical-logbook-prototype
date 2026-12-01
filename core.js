@@ -294,14 +294,24 @@ const isDeliveryId = (id) => !!(findProcedure(id) && findProcedure(id).delivery)
 
 // Which cases a graph counts. procs: 'all', 'surgery' (every operation, the caesarean too, as on the Overview),
 // 'delivery' (every way of giving birth), a heading id (its kinds) or a procedure id; role: 'all', 'performed'
-// (surgeon, or delivered), 'assisting' or 'observing'.
+// (surgeon, or delivered), one role id, or a list of role ids (several chosen on a graph, since 0.20.31; an empty
+// list is all roles).
+// procs can be a list too (several chosen on a graph, since 0.20.32): a case counts when it is in any of them (a
+// caesarean under both Surgeries and Deliveries counts once); an empty list is all procedures.
 export function caseFilter(procs = 'all', role = 'all') {
+  if (Array.isArray(role)) role = role.length ? role : 'all';
+  if (Array.isArray(procs)) {
+    if (!procs.length) return caseFilter('all', role);
+    const any = procs.map((p) => caseFilter(p, role));
+    return (e) => any.some((f) => f(e));
+  }
   const kinds = String(procs).startsWith('h_') ? new Set(expandHeadings([procs])) : null;
   const procOk = procs === 'all' ? () => true
     : procs === 'surgery' ? (id) => !isDeliveryId(id) || id === 'cs'
       : procs === 'delivery' ? isDeliveryId
         : kinds ? (id) => kinds.has(id) : (id) => id === procs;
-  const roleOk = role === 'all' ? () => true : role === 'performed' ? performedRole : (r) => r === role;
+  const roleOk = role === 'all' ? () => true : role === 'performed' ? performedRole
+    : Array.isArray(role) ? (r) => role.includes(r) : (r) => r === role;
   return (e) => procOk(e.procedure) && roleOk(e.role);
 }
 

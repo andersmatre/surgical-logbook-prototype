@@ -179,11 +179,32 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   await click(choice('Procedures'), 50);
   assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['All procedures', 'Surgeries', 'Deliveries', 'Appendicectomy', 'Caesarean section'],
     'all, surgeries, deliveries, then the procedures this candidate has');
-  await click(byText('.sheet .opt', 'Caesarean section'), 50);
+  // several procedures at once (since 0.20.32): a tap ticks, Show applies
+  await click(byText('.sheet .opt', 'Appendicectomy'), 20);
+  await click(byText('.sheet .opt', 'Caesarean section'), 20);
+  await click(byText('.sheet .btn', 'Show'), 50);
+  assert.equal(filterValues()[2], 'Appendicectomy, Caesarean section');
+  assert.equal(october(), 'October 2026: 2 cases, 2 supervised, 0 independent', 'both procedures counted');
+  await click(choice('Procedures'), 50);
+  assert.deepEqual($$('.sheet .opt.on > .opt-text').map((x) => x.textContent), ['Appendicectomy', 'Caesarean section'], 'what was chosen is ticked');
+  await click(byText('.sheet .opt', 'Appendicectomy'), 20);
+  await click(byText('.sheet .btn', 'Show'), 50);
+  assert.equal(filterValues()[2], 'Caesarean section');
   assert.equal(october(), 'October 2026: 1 case, 1 supervised, 0 independent');
   await click(choice('Role'), 50);
   assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['All roles', 'Independent', 'Supervised', 'Assisted', 'Observed'], 'no "Performed": independent and supervised apart (since 0.20.26)');
-  await click(byText('.sheet .opt', 'Observed'), 50);
+  // several roles at once (since 0.20.31): a tap ticks, Show applies
+  await click(byText('.sheet .opt', 'Independent'), 20);
+  await click(byText('.sheet .opt', 'Supervised'), 20);
+  assert.deepEqual($$('.sheet .opt.on > .opt-text').map((x) => x.textContent), ['Independent', 'Supervised'], 'two ticked; "All roles" no longer');
+  await click(byText('.sheet .btn', 'Show'), 50);
+  assert.equal(filterValues()[3], 'Independent, Supervised');
+  assert.equal(october(), 'October 2026: 1 case, 1 supervised, 0 independent');
+  await click(choice('Role'), 50);
+  await click(byText('.sheet .opt', 'All roles'), 20);
+  await click(byText('.sheet .opt', 'Observed'), 20);
+  await click(byText('.sheet .btn', 'Show'), 50);
+  assert.equal(filterValues()[3], 'Observed');
   assert.equal(october(), 'October 2026: 0 cases, 0 supervised, 0 independent');
   await click(choice('Show'), 50);
   await click(byText('.sheet .opt', 'A batch'), 50);

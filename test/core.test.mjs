@@ -230,6 +230,11 @@ test('over time: cases per month, the months a chart shows, the periods to choos
   assert.deepEqual(pick('h_hernia'), ['ing_hernia'], 'a heading: its kinds');
   assert.deepEqual(pick('appendectomy'), ['appendectomy']);
   assert.deepEqual(pick('all', 'performed'), ['cs', 'appendectomy'], 'performed: surgeon (or delivered), supervised or not');
+  assert.deepEqual(pick('all', ['supervised', 'independent']), pick('all', 'performed'), 'several roles at once (since 0.20.31)');
+  assert.deepEqual(pick('all', []), pick('all', 'all'), 'none chosen: all roles');
+  assert.deepEqual(pick(['h_hernia', 'appendectomy']), ['ing_hernia', 'appendectomy'], 'several procedures at once (since 0.20.32)');
+  assert.deepEqual(pick(['surgery', 'delivery']), ['cs', 'normal_delivery', 'ing_hernia', 'appendectomy'], 'a caesarean in both counts once');
+  assert.deepEqual(pick([]), pick('all'), 'none chosen: all procedures');
   assert.deepEqual(pick('all', 'observing'), ['normal_delivery']);
   assert.deepEqual(core.chartMonths('last12', '2026-03-15'), ['2025-04', '2025-05', '2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03'], 'this month and the 11 before');
   assert.deepEqual(core.chartMonths('2025')[0], '2025-01');

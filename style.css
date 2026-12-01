@@ -453,6 +453,12 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .users-list { margin-top: 20px; } /* Manage users: room between the Show filter (or "Showing N of M") and the first card, as between the cards */
 .row-btn.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .row-btn.opt.on { background: var(--main-light); border-color: var(--main); font-weight: 500; }
+/* A choice where several can be ticked (openMultiSheet in ui.js, since 0.20.31): an empty box on the left, a blue tick
+   in it when ticked, so it is clear more than one can be chosen */
+.row-btn.opt.multi { justify-content: flex-start; }
+.row-btn.opt.multi > .opt-n { margin-left: auto; }
+.row-btn.opt.multi::before { content: ''; flex: none; width: 22px; height: 22px; border: 2px solid var(--field-line); border-radius: 6px; background: var(--card); }
+.row-btn.opt.multi.on::before { border-color: var(--main); background: var(--main) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat; }
 .opt-n { flex: none; min-width: 36px; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 15px; text-align: center; }
 .entry { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
 /* A case in History: the procedure, then your role and the date in grey; on the right whether it is signed and a
