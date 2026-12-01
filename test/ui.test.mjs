@@ -335,7 +335,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   const titles = () => $$('.card-head').map((x) => x.textContent);
   assert.match($('.page').textContent, /No targets yet\. Your supervisor sets them\./);
   assert.deepEqual(titles(), ['Procedures with a target', 'Procedures without a target']);
-  assert.deepEqual(ptiles(), ['Appendicectomy1 case', 'Caesarean section1 case', 'Scrotal hydrocele1 case']);
+  assert.deepEqual(ptiles(), ['Appendicectomy', 'Caesarean section', 'Scrotal hydrocele']);
   // the supervisor sets a target; the tablet gets it with the next sync, like a signature
   assert.deepEqual((await post('/api/sup/targets', sup, { candidate: 'CC1234', targets: { cs: 30 } })).changed, ['cs']);
   await comeBack();
@@ -347,14 +347,14 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.equal($('.card-head-note').textContent, 'Only supervised or independent cases count towards your targets', 'the rule under the heading');
   assert.equal($$('.page .chart-col').length, 12, 'the last 12 months');
   assert.match($('.page').textContent, /Set by CapaCare or your supervisor/);
-  assert.deepEqual(ptiles(), ['Caesarean section1 / 30', 'Appendicectomy1 case', 'Scrotal hydrocele1 case'], 'the one with a target on top; the others under it, without it');
+  assert.deepEqual(ptiles(), ['Caesarean section1 / 30', 'Appendicectomy', 'Scrotal hydrocele'], 'the one with a target on top; the others under it, without it');
   assert.match($('.ptile').textContent, /Observed 0 · Assisted 0/);
   // an administrator sets standard targets for every student: they come with the sync and are kept for offline use;
   // the supervisor's own target for this student (cs 30) stays, and the student sees no "Standard" note
   setStandardTargets(server.db, 'ADMIN-X', { appendectomy: 5, cs: 20 }, new Date().toISOString());
   await comeBack();
   await click(byText('.tab', 'Progress'));
-  assert.deepEqual(ptiles(), ['Appendicectomy0 / 5', 'Caesarean section1 / 30', 'Scrotal hydrocele1 case']);
+  assert.deepEqual(ptiles(), ['Appendicectomy0 / 5', 'Caesarean section1 / 30', 'Scrotal hydrocele']);
   assert.doesNotMatch($('.page').textContent, /Standard:/);
   assert.deepEqual(await core.getMeta('standard_targets'), { appendectomy: 5, cs: 20 });
   setStandardTargets(server.db, 'ADMIN-X', { appendectomy: 0, cs: 0 }, new Date().toISOString()); // as before, for the tests below

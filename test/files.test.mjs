@@ -90,6 +90,11 @@ test('every row of tabs looks like the tabs at the top: a white bar, square corn
   assert.doesNotMatch(/\n\.ctab \{[^}]*\}/.exec(css)[0], /background-color/, 'the background does not fade: it blinked after a tap, like a double tap');
 });
 
+test('"N cases" on Progress is small and grey, with a target and without one', () => {
+  const css = read('style.css');
+  assert.doesNotMatch(/\n\.ptile-total \{[^}]*\}/.exec(css)[0], /color|font-size/, 'the grey line it is on, with a target and without');
+});
+
 test('a grey note under a card heading, on the left, not on the right of it', () => {
   const row = /\n\.card-head-row \{[^}]*\}/.exec(read('style.css'))[0];
   assert.match(row, /flex-direction: column/);

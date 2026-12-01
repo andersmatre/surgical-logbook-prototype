@@ -819,7 +819,10 @@ export function procedureProgress(entries, events, { note, none, standard = {}, 
     const p = prog[id] || { performed: 0, assisting: 0, observing: 0, supervised: 0, independent: 0 };
     // every role on one line, like the procedures without a target (0.20.6 to 0.20.9: "Counts" and "Doesn't count" on
     // two lines; the rule is now beside the heading of the graph)
-    return procTile(procName(id), `${p.performed} / ${targets[id]}`, [everyRole(p), stdNote(id)], { done: p.performed, of: targets[id] });
+    // under the bar: the roles on the left, how many cases in all on the right (since 0.20.24)
+    return procTile(procName(id), `${p.performed} / ${targets[id]}`,
+      h('span', { class: 'ptile-sub' }, h('span', {}, everyRole(p), stdNote(id)), h('span', { class: 'ptile-total' }, cases(p.total || 0))),
+      { done: p.performed, of: targets[id] });
   };
   return [
     withTarget.length // "Set by your supervisor" on the right of the heading; "No targets yet" under it, as the card's content
@@ -827,7 +830,9 @@ export function procedureProgress(entries, events, { note, none, standard = {}, 
       : headedCard('Procedures with a target', h('p', { class: 'muted small prog-note' }, none)),
     others.length
       ? headedCard('Procedures without a target',
-        h('div', { class: 'prows group' }, others.map(([id, p]) => procTile(procName(id), cases(p.total), [everyRole(p), stdNote(id)], null, 'mid')))) // 'mid': "3 cases" on the right, in the middle of the row's height, like on the administrator's Overview
+        // like a procedure with a target, without the bar: the roles and, on the right of the same line, "3 cases" (since 0.20.25)
+        h('div', { class: 'prows group' }, others.map(([id, p]) => procTile(procName(id), '',
+          h('span', { class: 'ptile-sub' }, h('span', {}, everyRole(p), stdNote(id)), h('span', { class: 'ptile-total' }, cases(p.total)))))))
       : null,
   ];
 }

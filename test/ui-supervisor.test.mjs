@@ -242,7 +242,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.match($('#panel').textContent, /No targets yet/);
   const ptiles = () => $$('#panel .ptile').map((t) => t.querySelector('.prow-top').textContent);
   assert.deepEqual($$('#panel .card-head').map((x) => x.textContent), ['Procedures with a target', 'Procedures without a target']);
-  assert.deepEqual(ptiles(), ['Appendicectomy1 case', 'Caesarean section1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'every procedure with a case, like the candidate sees it');
+  assert.deepEqual(ptiles(), ['Appendicectomy', 'Caesarean section', 'Laparotomy – other', 'Scrotal hydrocele'], 'every procedure with a case, like the candidate sees it');
   await click(byText('#panel .btn', 'Set targets'), 100);
   assert.match($('.sheet h3').textContent, /Targets for Mohamed Kamara/);
   assert.equal($('.sheet .targets-name').textContent, 'CC1001', 'the candidate number under the heading');
@@ -261,7 +261,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   type($('#t-appendectomy'), '10');
   await click(byText('.sheet .btn', 'Save'), 700);
   assert.match($('#toast').textContent, /Targets saved/);
-  assert.deepEqual(ptiles(), ['Appendicectomy1 / 10', 'Caesarean section1 / 30', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'performed out of the target, on top');
+  assert.deepEqual(ptiles(), ['Appendicectomy1 / 10', 'Caesarean section1 / 30', 'Laparotomy – other', 'Scrotal hydrocele'], 'performed out of the target, on top');
   assert.match($('#panel').textContent, /The candidate sees these under Progress\./);
   // change one and remove the other (an empty field is no target)
   await click(byText('#panel .btn', 'Change targets'), 100);
@@ -269,7 +269,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   type($('#t-cs'), '25');
   type($('#t-appendectomy'), '');
   await click(byText('.sheet .btn', 'Save'), 700);
-  assert.deepEqual(ptiles(), ['Caesarean section1 / 25', 'Appendicectomy1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'the removed target is gone');
+  assert.deepEqual(ptiles(), ['Caesarean section1 / 25', 'Appendicectomy', 'Laparotomy – other', 'Scrotal hydrocele'], 'the removed target is gone');
   assert.equal($('.ctab.on').textContent, 'Progress', 'after saving, the Progress tab is still open');
   // the candidate's graph, in words for the supervisor (since 0.20.13), under Change targets
   assert.deepEqual($$('#panel .card-head').map((x) => x.textContent), ['Towards the targets', 'Procedures with a target', 'Procedures without a target']);
@@ -277,7 +277,8 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.equal($('#panel .goal-count').textContent, '1 of 25 target cases done');
   assert.equal($('#panel .set-targets').nextElementSibling.querySelector('.card-head').textContent, 'Towards the targets', 'Change targets stays on top');
   // every role on one line, with a target or without (since 0.20.10)
-  assert.equal($('#panel .ptile .proc-count').textContent, 'Observed 0 · Assisted 0 · Supervised 1 · Independent 0');
+  assert.equal($('#panel .ptile .proc-count').textContent, 'Observed 0 · Assisted 0 · Supervised 1 · Independent 01 case');
+  assert.equal($('#panel .ptile .ptile-total').textContent, '1 case', 'with a target: how many cases in all on the right, under the bar (since 0.20.24)');
   // the student's tablet gets them with its next sync
   const targetsPulled = (await post('/api/sync', s1, { events: [], cursor: 0 })).events.filter((e) => e.type === 'target');
   assert.deepEqual(targetsPulled.map((e) => [e.procedure, e.count]), [['appendectomy', 10], ['cs', 30], ['appendectomy', 0], ['cs', 25]]);
@@ -287,7 +288,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   setStandardTargets(server.db, 'ADMIN-X', { cs: 20, lap_other: 3 }, new Date().toISOString());
   document.dispatchEvent(new window.Event('visibilitychange')); // fetched again when the app comes back on the screen
   await wait(500);
-  assert.deepEqual(ptiles(), ['Laparotomy – other1 / 3', 'Caesarean section1 / 25', 'Appendicectomy1 case', 'Scrotal hydrocele1 case'], 'the standard, with the supervisor\'s own cs target');
+  assert.deepEqual(ptiles(), ['Laparotomy – other1 / 3', 'Caesarean section1 / 25', 'Appendicectomy', 'Scrotal hydrocele'], 'the standard, with the supervisor\'s own cs target');
   const tileText = (name) => byText('#panel .ptile', name).querySelector('.proc-count').textContent;
   assert.match(tileText('Caesarean section'), /Standard: 20/, 'different from the standard: it says so');
   assert.doesNotMatch(tileText('Laparotomy – other'), /Standard/, 'the same as the standard: nothing more');
@@ -303,7 +304,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   type($('#t-cs'), '20'); // back to the standard
   assert.equal(noteOf('cs'), '');
   await click(byText('.sheet .btn', 'Save'), 700);
-  assert.deepEqual(ptiles(), ['Laparotomy – other1 / 3', 'Caesarean section1 / 20', 'Appendicectomy1 case', 'Scrotal hydrocele1 case']);
+  assert.deepEqual(ptiles(), ['Laparotomy – other1 / 3', 'Caesarean section1 / 20', 'Appendicectomy', 'Scrotal hydrocele']);
   assert.doesNotMatch($('#panel').textContent, /Standard:/, 'nothing differs from the standard now');
   setStandardTargets(server.db, 'ADMIN-X', { cs: 0, lap_other: 0 }, new Date().toISOString());
 

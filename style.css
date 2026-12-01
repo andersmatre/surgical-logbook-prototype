@@ -529,6 +529,10 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .tag.ok { background: var(--ok-bg); color: var(--ok-ink); }
 .tag.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .tag.fu { background: var(--main-light); color: var(--main-dark); } /* "Follow-up added" */
+/* A procedure with a target on Progress (procedureProgress in ui.js, since 0.20.24): under the bar the roles on the
+   left and how many cases in all on the right; on a narrow screen the number goes under the roles, on the right. */
+.ptile-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.ptile-total { flex: none; margin-left: auto; white-space: nowrap; } /* small and grey, like the line it is on; a procedure without a target has it the same way (since 0.20.25) */
 .tag.goal { background: var(--main-light); color: var(--main-dark); } /* "62% of targets" on a candidate's row (since 0.20.14) */
 /* The tags on the right of a candidate's row (candidateTags in ui.js): stacked to the right, wrapping when narrow */
 .s-tags { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 50%; }
