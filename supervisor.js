@@ -50,7 +50,7 @@ function paint() {
   const typing = keepTyping(ctx.root);
   ctx.root.replaceChildren(appShell({ 'data-sv': '' }, [header(), nav()], body()));
   if (y) setPageScroll(y);
-  if (sv.detail) showPanel({ ...detailView(), label: `Student ${sv.detail.candidate}`, onClose: closeDetail, top: panelTop });
+  if (sv.detail) showPanel({ ...detailView(), label: `Candidate ${sv.detail.candidate}`, onClose: closeDetail, top: panelTop });
   else closePanel();
   panelTop = false;
   typing();
@@ -71,7 +71,7 @@ function header() {
 
 function nav() {
   const waiting = (sv.students || []).reduce((n, s) => n + s.unsigned, 0);
-  const tabs = [['students', 'My students'], ['manage', 'Manage students'], ['more', 'More']];
+  const tabs = [['students', 'My candidates'], ['manage', 'Manage candidates'], ['more', 'More']];
   return h('nav', { class: 'nav' }, tabs.map(([id, label]) =>
     // a student's page is part of My students, so that tab stays chosen there; tapping it goes back to the list
     h('button', { class: 'tab' + (sv.tab === id ? ' on' : ''), onclick: () => goTab(id) },
@@ -195,9 +195,9 @@ function studentsView() {
   else if (list === null) content = h('p', { class: 'muted' }, 'Loading…');
   else if (!list.length) {
     content = h('div', { class: 'card' },
-      h('h3', {}, 'No students yet'),
-      h('p', {}, 'Open "Manage students" and add the candidate numbers of the students you supervise. After that you can see their cases and sign them.'),
-      h('button', { class: 'btn wide', onclick: () => goTab('manage') }, 'Add students'));
+      h('h3', {}, 'No candidates yet'),
+      h('p', {}, 'Open "Manage candidates" and add the candidate numbers of the candidates you supervise. After that you can see their cases and sign them.'),
+      h('button', { class: 'btn wide', onclick: () => goTab('manage') }, 'Add candidates'));
   } else {
     // a search like the one on Manage students: candidate number or name; the list narrows while typing
     const input = h('input', { type: 'search', placeholder: 'Search candidate number or name', class: 'search', value: sv.myQuery, autocapitalize: 'characters', autocomplete: 'off' });
@@ -213,7 +213,7 @@ function studentsView() {
             s.name ? h('span', { class: 'small' }, s.name) : null,
             h('span', { class: 'muted small' }, lastLogged(s))),
           s.unsigned > 0 ? h('span', { class: 'tag warn' }, `${s.unsigned} to sign`) : s.entries ? h('span', { class: 'tag ok' }, 'All signed') : null)))
-        : [h('p', { class: 'muted' }, 'None of your students match. Check the candidate number or the name.')]));
+        : [h('p', { class: 'muted' }, 'None of your candidates match. Check the candidate number or the name.')]));
     };
     input.addEventListener('input', drawList);
     drawList();
@@ -279,7 +279,7 @@ function detailView() {
   });
   updateBtn();
 
-  const none = h('p', { class: 'muted' }, 'This student has not logged anything yet.');
+  const none = h('p', { class: 'muted' }, 'This candidate has not logged anything yet.');
   let action = null;
   const pages = {
     // "N waiting" with Select all, the rows, and Sign at the bottom of the pop-up next to Close
@@ -298,7 +298,7 @@ function detailView() {
   };
 
   // To sign, Signed and Progress: tabs whose blue line slides to the tab that is tapped (segSwitch in ui.js)
-  const tabs = segSwitch('What to show about the student', [['sign', 'To sign'], ['signed', 'Signed'], ['progress', 'Progress']], sv.detailTab, (id) => { sv.detailTab = id; panelTop = true; draw(); });
+  const tabs = segSwitch('What to show about the candidate', [['sign', 'To sign'], ['signed', 'Signed'], ['progress', 'Progress']], sv.detailTab, (id) => { sv.detailTab = id; panelTop = true; draw(); });
   const body = [
     h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed.length, 'signed'), stat(unsigned.length, 'to sign')),
     (pages[sv.detailTab] || pages.sign)(),
@@ -319,7 +319,7 @@ function progressPage(d) {
     h('button', { class: 'btn ghost wide set-targets', type: 'button', onclick: () => openTargets(d) }, any ? 'Change targets' : 'Set targets'),
     procedureProgress(d.entries, d.events, {
       standard: d.standard, compare: true,
-      note: 'The student sees these under Progress.', none: 'No targets yet. Set how many of each procedure the student should perform.',
+      note: 'The candidate sees these under Progress.', none: 'No targets yet. Set how many of each procedure the candidate should perform.',
     }),
   ];
 }
@@ -334,15 +334,15 @@ function openTargets(d) {
     title: `Targets for ${d.candidate}`,
     sub: nameOf(d.candidate),
     intro: Object.keys(std).length
-      ? 'How many of each procedure the student should perform as surgeon. The standard for every student is filled in; change it only if this student needs something else. Leave empty for no target.'
-      : 'How many of each procedure the student should perform as surgeon. Leave empty for no target.',
+      ? 'How many of each procedure the candidate should perform as surgeon. The standard for every candidate is filled in; change it only if this candidate needs something else. Leave empty for no target.'
+      : 'How many of each procedure the candidate should perform as surgeon. Leave empty for no target.',
     current: core.targets(d.events, std),
     standard: std,
     onSave: async (changes) => {
       try {
         const r = await call((t) => api.supTargets(t, d.candidate, changes));
         if (r === ENDED) return;
-        toast('Targets saved', { sub: 'The student sees them under Progress after the next sync.' });
+        toast('Targets saved', { sub: 'The candidate sees them under Progress after the next sync.' });
         await loadDetail(d.candidate, { quiet: true }); // keeps what is ticked under To sign
       } catch (e) {
         toast('Could not save the targets', { sub: e.message });
@@ -356,7 +356,7 @@ function confirmSign(d) {
   if (!ids.length) return;
   confirmSheet({
     title: `Sign ${cases(ids.length)}?`,
-    text: `You confirm that you supervised these procedures for ${d.candidate}. Your name is shown to the student next to each signature. A signature cannot be undone.`,
+    text: `You confirm that you supervised these procedures for ${d.candidate}. Your name is shown to the candidate next to each signature. A signature cannot be undone.`,
     action: 'Sign', onAction: () => doSign(d, ids),
   });
 }
@@ -380,7 +380,7 @@ async function doSign(d, ids) {
 function confirmRemove(candidate) {
   confirmSheet({
     title: `Remove ${candidate}?`,
-    text: 'You will no longer see this student’s cases or be able to sign them. Signatures you already made stay. You can add the student again later.',
+    text: 'You will no longer see this candidate’s cases or be able to sign them. Signatures you already made stay. You can add the candidate again later.',
     action: 'Remove', danger: true,
     onAction: async () => {
       closeSheet();
@@ -389,7 +389,7 @@ function confirmRemove(candidate) {
         if (r === ENDED) return;
         sv.students = null;
         sv.detail = null;
-        toast('Removed', { sub: `${candidate} is no longer one of your students.` });
+        toast('Removed', { sub: `${candidate} is no longer one of your candidates.` });
         // the lists fetched again: Manage students (on show) and My students (the count on its tab)
         loadCandidates();
         loadStudents();
@@ -407,8 +407,8 @@ function confirmRemove(candidate) {
 function manageView() {
   if (sv.error) return h('section', {}, errorBox());
   return h('section', { class: 'manage' },
-    headedCard('Your students', removePart()),
-    headedCard('Add students', addPart()));
+    headedCard('Your candidates', removePart()),
+    headedCard('Add candidates', addPart()));
 }
 
 // Your students, a row each like on Add students, with Remove on the right, filled red (it asks first).
@@ -443,7 +443,7 @@ function addPart() {
           h('span', { class: 'srow-main' }, h('strong', {}, c.candidate), c.name ? h('span', { class: 'small' }, c.name) : null,
             h('span', { class: 'muted small' }, lastLogged(c))),
           h('button', { class: 'btn small', type: 'button', onclick: () => addStudent(c, drawList) }, 'Add')))
-        : [h('p', { class: 'muted' }, q ? 'No match. Check the candidate number, or ask CapaCare to create the account.' : 'Every student is already added.')]));
+        : [h('p', { class: 'muted' }, q ? 'No match. Check the candidate number, or ask CapaCare to create the account.' : 'Every candidate is already added.')]));
     more.hidden = all.length <= shown.length;
     more.textContent = `Showing ${shown.length} of ${all.length}. Type to narrow down.`;
   };
@@ -458,7 +458,7 @@ async function addStudent(c, drawList) {
     if (r === ENDED) return;
     c.mine = true;
     loadStudents(); // fetched again in the background: My students and Remove students get the new student
-    toast('Added', { sub: `${c.candidate} is now one of your students.` });
+    toast('Added', { sub: `${c.candidate} is now one of your candidates.` });
     drawList();
   } catch (e) { toast('Could not add', { sub: e.message }); }
 }
@@ -471,7 +471,7 @@ function moreView() {
     h('div', { class: 'card' }, h('h3', { class: 'card-head' }, 'Account'), // the heading inside, like every part of a page
       h('div', { class: 'facts plain' },
         fact('Supervisor number', ctx.session.candidate),
-        fact('Name shown to students', ctx.session.name || ctx.session.candidate)),
+        fact('Name shown to candidates', ctx.session.name || ctx.session.candidate)),
       h('div', { class: 'row' },
         h('button', { class: 'btn ghost', onclick: ctx.openChangePassword }, 'Change password'),
         h('button', { class: 'btn ghost', onclick: confirmLogout }, 'Log out'))),

@@ -446,7 +446,7 @@ export function exportCsv(db, kind, delimiter = ',', { anonymous = false } = {})
   if (kind === 'codebook') return toCsv(['file', 'column', 'meaning', 'code', 'code_meaning'], codebookRows(), delimiter);
   const code = anonymous ? pseudonym(db) : null;
   // who a row is about: the candidate number and name, or one code
-  const whoHead = anonymous ? ['student_code'] : ['candidate', 'name'];
+  const whoHead = anonymous ? ['candidate_code'] : ['candidate', 'name'];
   const who = (candidate, name) => (anonymous ? [code('S', candidate)] : [candidate, name]);
   const supervisor = (id) => (anonymous ? code('V', id) : id);
   const rows = db.prepare(
@@ -527,7 +527,7 @@ export function exportCsv(db, kind, delimiter = ',', { anonymous = false } = {})
   const countHead = ['observing', 'assisting', 'surgeon_supervised', 'surgeon_independent', 'performed', 'total', 'signed', 'followup_done', 'followup_open'];
   if (!byHospital && anonymous) list.sort((a, b) => code('S', a.g).localeCompare(code('S', b.g)) || String(a.procedure).localeCompare(String(b.procedure))); // not in candidate order
   return byHospital
-    ? toCsv(['hospital', 'procedure_id', 'procedure', ...countHead, 'students'], list.map((x) => [x.g, x.procedure, procName(x.procedure), ...counts(x), x.people.size]), delimiter)
+    ? toCsv(['hospital', 'procedure_id', 'procedure', ...countHead, 'candidates'], list.map((x) => [x.g, x.procedure, procName(x.procedure), ...counts(x), x.people.size]), delimiter)
     : toCsv([...whoHead, 'procedure_id', 'procedure', ...countHead], list.map((x) => [...who(x.g, x.name), x.procedure, procName(x.procedure), ...counts(x)]), delimiter);
 }
 
@@ -576,47 +576,47 @@ function codebookRows() {
   const codes = (file, column, options) => { for (const [code, label] of options) out.push([file, column, null, code, label]); };
   const all = 'all files';
   add(all, '', 'Only cases that are not deleted. Every file is made at the moment of downloading.');
-  add(all, 'candidate', 'The student\'s candidate number (the files with names).');
-  add(all, 'name', 'The student\'s name, if an administrator has set one (the files with names).');
-  add(all, 'student_code', 'Instead of candidate and name in the anonymous files: S- and 8 characters. The same student always has the same code, in every file and download.');
-  add(all, 'performed', 'Surgeon, supervised or Surgeon, independent (for a delivery: delivered, supervised or alone): the student did it.');
+  add(all, 'candidate', 'The candidate\'s candidate number (the files with names).');
+  add(all, 'name', 'The candidate\'s name, if an administrator has set one (the files with names).');
+  add(all, 'candidate_code', 'Instead of candidate and name in the anonymous files: S- and 8 characters. The same candidate always has the same code, in every file and download.');
+  add(all, 'performed', 'Surgeon, supervised or Surgeon, independent (for a delivery: delivered, supervised or alone): the candidate did it.');
   add(all, 'followup_*', 'The follow-up can be added and changed at any time after the case (no time limit since version 0.15.0). done: it has answers. open: none yet. How late the newest answer came is in followup_day (Every case).');
-  add(all, '', 'The same operation can be logged by several students (one operating, one assisting), each with their own follow-up. Nothing links them. To count patients or outcomes, use only the cases with performed = yes.');
+  add(all, '', 'The same operation can be logged by several candidates (one operating, one assisting), each with their own follow-up. Nothing links them. To count patients or outcomes, use only the cases with performed = yes.');
 
-  add('progress', '', 'A row per target a student has: the standard targets for every student, set by an administrator, with what a supervisor changed for that student (students without targets have no rows).');
+  add('progress', '', 'A row per target a candidate has: the standard targets for every candidate, set by an administrator, with what a supervisor changed for that candidate (candidates without targets have no rows).');
   add('progress', 'procedure_id', 'The id of the procedure. It never changes, so use it to count or to join files.');
   add('progress', 'procedure', 'The name of the procedure.');
-  add('progress', 'target', 'How many the student should perform (as surgeon). The newest target counts.');
-  add('progress', 'performed', 'How many the student has performed (surgeon supervised or independent).');
+  add('progress', 'target', 'How many the candidate should perform (as surgeon). The newest target counts.');
+  add('progress', 'performed', 'How many the candidate has performed (surgeon supervised or independent).');
   add('progress', 'percent', 'performed out of target, in per cent (can be more than 100).');
-  add('progress', 'assisting', 'How many the student assisted.');
-  add('progress', 'observing', 'How many the student observed.');
+  add('progress', 'assisting', 'How many the candidate assisted.');
+  add('progress', 'observing', 'How many the candidate observed.');
   add('progress', 'target_from', 'Where the target comes from.');
-  codes('progress', 'target_from', [['standard', 'The standard target for every student, set by an administrator'], ['supervisor', 'Set by a supervisor for this student (different from the standard)']]);
+  codes('progress', 'target_from', [['standard', 'The standard target for every candidate, set by an administrator'], ['supervisor', 'Set by a supervisor for this candidate (different from the standard)']]);
   add('progress', 'target_set_by', 'The supervisor who set the target (a code, V- and 8 characters, in the anonymous file). Empty for a standard target.');
   add('progress', 'target_set_on', 'The day it was set.');
 
   for (const file of ['procedures', 'hospitals']) {
-    add(file, '', file === 'procedures' ? 'A row per student and procedure.' : 'A row per hospital and procedure.');
+    add(file, '', file === 'procedures' ? 'A row per candidate and procedure.' : 'A row per hospital and procedure.');
     add(file, 'observing / assisting / surgeon_supervised / surgeon_independent', 'How many cases in each role.');
     add(file, 'performed', 'surgeon_supervised + surgeon_independent.');
     add(file, 'total', 'All cases.');
     add(file, 'signed', 'How many a supervisor has signed.');
     add(file, 'followup_done / followup_open', 'How many cases have a follow-up, and how many have none yet (see followup_*).');
-    if (file === 'hospitals') add(file, 'students', 'How many students logged it there.');
+    if (file === 'hospitals') add(file, 'candidates', 'How many candidates logged it there.');
   }
 
   const e = 'entries';
   add(e, '', 'Every case: a row per case.');
   add(e, 'entry_id', 'The case\'s own id (made on the tablet).');
-  add(e, 'performed_on', 'The day it was done, as the student says.');
+  add(e, 'performed_on', 'The day it was done, as the candidate says.');
   add(e, 'entered_on', 'The day it was logged (from the tablet).');
-  add(e, 'hospital', 'Where it was done, as chosen by the student.');
+  add(e, 'hospital', 'Where it was done, as chosen by the candidate.');
   add(e, 'procedure_id', 'The id of the procedure. It never changes, so use it to count or to join files.');
   add(e, 'procedure', 'The name of the procedure.');
-  add(e, 'role_id', 'What the student did, as a code that never changes. Use it to count.');
+  add(e, 'role_id', 'What the candidate did, as a code that never changes. Use it to count.');
   codes(e, 'role_id', [['observing', 'Observed'], ['assisting', 'Assisted'], ['supervised', 'Surgeon, supervised (delivered, supervised)'], ['independent', 'Surgeon, independent (delivered alone)']]);
-  add(e, 'role', 'What the student did, in words (the words may change; role_id does not).');
+  add(e, 'role', 'What the candidate did, in words (the words may change; role_id does not).');
   add(e, 'signed', 'yes when a supervisor has signed it.');
   add(e, 'signed_by', 'The supervisor who signed it (a code, V- and 8 characters, in the anonymous file).');
   add(e, 'signed_at', 'When it was signed (the server\'s clock).');
@@ -647,7 +647,7 @@ function codebookRows() {
   add(f, 'change_no', 'Which save of this case\'s follow-up it was: 1 for the first, 2 for the next save that changed something, and so on. The rows of one save have the same change_no and changed_at.');
   add(f, 'first', 'yes for the first save (the follow-up was added), no for a later change.');
   add(f, 'changed_at', 'When it was saved, date and time from the tablet\'s clock (UTC).');
-  add(f, 'known_on', 'The day it was saved on the tablet (the day the student says it was known).');
+  add(f, 'known_on', 'The day it was saved on the tablet (the day the candidate says it was known).');
   add(f, 'followup_day', 'How many days after the operation (the birth, for a delivery that is not an operation) known_on was.');
   add(f, 'question', 'The question, as the id in the followup_ columns of Every case (followup_ + question). Its codes are explained there.');
   add(f, 'question_label', 'The question in words (the words may change; question does not).');
@@ -849,7 +849,7 @@ export function signEntries(db, supervisor, owner, ids, nowIso) {
       if (!db.prepare("SELECT 1 FROM events WHERE owner = ? AND id = ? AND type = 'entry'").get(owner, id)) {
         out.skipped.push({ id, reason: 'not found' });
       } else if (hasEvent(db, owner, 'void', id)) {
-        out.skipped.push({ id, reason: 'deleted by the student' });
+        out.skipped.push({ id, reason: 'deleted by the candidate' });
       } else if (hasEvent(db, owner, 'sign', id)) {
         out.skipped.push({ id, reason: 'already signed' });
       } else {

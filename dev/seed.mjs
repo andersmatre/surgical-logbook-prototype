@@ -15,11 +15,11 @@ import { PROCEDURES_TOP, PROCEDURES } from '../config.js';
 
 export const DEMO_PASSWORD = 'demo1234';
 export const DEMO_ACCOUNTS = [
-  { id: 'CC1001', role: 'student', name: 'Demo Student One', note: 'many entries, some signed, some deleted, four targets' },
-  { id: 'CC1002', role: 'student', name: 'Demo Student Two', note: 'a few entries' },
-  { id: 'CC1003', role: 'student', name: 'Demo Student Three', note: 'a medium amount, none signed' },
-  { id: 'CC1004', role: 'student', name: 'Demo Student Four', note: 'no entries yet (empty screens)' },
-  { id: 'CC1099', role: 'student', name: 'Demo New Student', note: 'has not chosen a password yet', fresh: true },
+  { id: 'CC1001', role: 'student', name: 'Demo Candidate One', note: 'many entries, some signed, some deleted, four targets' },
+  { id: 'CC1002', role: 'student', name: 'Demo Candidate Two', note: 'a few entries' },
+  { id: 'CC1003', role: 'student', name: 'Demo Candidate Three', note: 'a medium amount, none signed' },
+  { id: 'CC1004', role: 'student', name: 'Demo Candidate Four', note: 'no entries yet (empty screens)' },
+  { id: 'CC1099', role: 'student', name: 'Demo New Candidate', note: 'has not chosen a password yet', fresh: true },
   { id: 'SUP-DEMO', role: 'supervisor', name: 'Dr Demo Supervisor', note: 'supervises CC1001, CC1002 and CC1003' },
   { id: 'ADMIN-DEMO', role: 'admin', name: 'Demo Administrator', note: 'sees everything' },
 ];

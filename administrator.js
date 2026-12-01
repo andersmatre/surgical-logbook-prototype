@@ -15,7 +15,7 @@ import {
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
 const DELIM_KEY = 'logbook.csvDelimiter';
 const getDelim = () => { try { return localStorage.getItem(DELIM_KEY) === ',' ? ',' : ';'; } catch { return ';'; } };
-const ROLE_NAME = { student: 'Student', supervisor: 'Supervisor', admin: 'Administrator' };
+const ROLE_NAME = { student: 'Candidate', supervisor: 'Supervisor', admin: 'Administrator' };
 
 // Everything this screen remembers while it is open. Replaced on every new login.
 const fresh = () => ({
@@ -58,7 +58,7 @@ function paint() {
   const page = body();
   ctx.root.replaceChildren(appShell({ 'data-admin': '' }, [header(), nav()], page, bottomBar));
   if (y) setPageScroll(y);
-  if (ad.detail) showPanel({ ...detailView(), label: `Student ${ad.detail.candidate}`, onClose: closeDetail, top: panelTop });
+  if (ad.detail) showPanel({ ...detailView(), label: `Candidate ${ad.detail.candidate}`, onClose: closeDetail, top: panelTop });
   else closePanel();
   panelTop = false;
   typing();
@@ -153,7 +153,7 @@ function switcher(key, tabs, label) {
   return segSwitch(label, tabs, ad[key], (id) => { ad[key] = id; draw(); });
 }
 
-const people = (n) => `${n} ${n === 1 ? 'student' : 'students'}`;
+const people = (n) => `${n} ${n === 1 ? 'candidate' : 'candidates'}`;
 // Surgeries and Deliveries like the two lists of a new case: a delivery is a way of giving birth (delivery: true in
 // config.js), everything else is a surgery; a caesarean is in both (the most common operation).
 const isDelivery = (id) => !!findProcedure(id)?.delivery;
@@ -190,15 +190,15 @@ function overviewView() {
   };
   return h('section', {}, // no heading: the open tab at the top (Overview) is the page's name
     backupReminder(s),
-    h('div', { class: 'stats four' }, stat(t.students, 'students'), stat(t.supervisors, 'supervisors'), stat(t.entries, 'cases'), stat(s.hospitals.filter((x) => x.hospital !== '(not recorded)').length, 'hospitals')), // hospitals with at least one case
-    switcher('overTab', [['students', 'Students'], ['procedures', 'Procedures'], ['hospitals', 'Hospitals']], 'What to show'),
+    h('div', { class: 'stats four' }, stat(t.students, 'candidates'), stat(t.supervisors, 'supervisors'), stat(t.entries, 'cases'), stat(s.hospitals.filter((x) => x.hospital !== '(not recorded)').length, 'hospitals')), // hospitals with at least one case
+    switcher('overTab', [['students', 'Candidates'], ['procedures', 'Procedures'], ['hospitals', 'Hospitals']], 'What to show'),
     (pages[ad.overTab] || pages.students)());
 }
 
 // Every student as a row, like a supervisor's My students, with a search: the candidate number, the name, how many
 // cases and the day of the last one, and on the right how many wait for a signature.
 function studentsPart(s) {
-  if (!s.students.length) return h('p', { class: 'muted' }, 'No students yet. Add them under "Manage users".');
+  if (!s.students.length) return h('p', { class: 'muted' }, 'No candidates yet. Add them under "Manage users".');
   return searchable({
     key: 'studentQuery', placeholder: 'Search candidate number or name', items: s.students, caps: true, list: h('ul', { class: 'list' }),
     matches: (st, text) => {
@@ -206,7 +206,7 @@ function studentsPart(s) {
       return st.candidate.includes(q) || (st.name || '').toUpperCase().replace(/\s+/g, '').includes(q);
     },
     item: studentRow,
-    noMatch: 'No student matches. Check the candidate number or the name.',
+    noMatch: 'No candidate matches. Check the candidate number or the name.',
   });
 }
 
@@ -271,8 +271,8 @@ async function downloadFile(label, fetcher, filename) {
 // The spreadsheets an administrator can download (Download data): [kind, name on the screen, what is in it].
 // Anonymous is chosen at every login, so names are only in a file when someone chose them on purpose.
 const FILES = [
-  ['progress', 'Progress per student', 'Each student\'s targets (the standard, or set by a supervisor), and how many they have performed.'],
-  ['procedures', 'Procedures per student', 'How many of each procedure, in each role, signed, and with a follow-up.'],
+  ['progress', 'Progress per candidate', 'Each candidate\'s targets (the standard, or set by a supervisor), and how many they have performed.'],
+  ['procedures', 'Procedures per candidate', 'How many of each procedure, in each role, signed, and with a follow-up.'],
   ['hospitals', 'Procedures per hospital', 'The same, per hospital. Never has names in it.'],
   ['entries', 'Every case', 'A row per case, with every answer and the follow-up.'],
   ['followups', 'Follow-up changes', 'A row per follow-up answer that was added or changed, and when.'],
@@ -386,17 +386,17 @@ const AUDIT_TEXT = {
   },
   backup: () => 'downloaded a backup',
   mark_restored: () => 'marked the database as restored from a backup',
-  create: (e) => `created the ${e.detail} account ${e.target}`,
+  create: (e) => `created the ${(ROLE_NAME[e.detail] || e.detail).toLowerCase()} account ${e.target}`,
   reset_password: (e) => `reset the password of ${e.target}`,
   disable: (e) => `disabled ${e.target}`,
   enable: (e) => `enabled ${e.target}`,
   revoke_sessions: (e) => `logged ${e.target} out everywhere`,
   delete: (e) => `deleted ${e.target} and its data for good`,
   rename: (e) => `changed the name of ${e.target}`,
-  assign: (e) => `added ${e.target} to the students of ${e.detail}`,
-  unassign: (e) => `removed ${e.target} from the students of ${e.detail}`,
+  assign: (e) => `added ${e.target} to the candidates of ${e.detail}`,
+  unassign: (e) => `removed ${e.target} from the candidates of ${e.detail}`,
   set_targets: (e) => `changed ${e.detail === '1' ? 'a target' : `${e.detail} targets`} for ${e.target}`,
-  set_standard_targets: (e) => `changed ${e.detail === '1' ? 'a standard target' : `${e.detail} standard targets`} for every student`,
+  set_standard_targets: (e) => `changed ${e.detail === '1' ? 'a standard target' : `${e.detail} standard targets`} for every candidate`,
 };
 
 function auditList() {
@@ -463,7 +463,7 @@ function detailView() {
   if (d.error) return { head: head(null), body: h('div', { class: 'card' }, h('p', { class: 'error' }, d.error), h('button', { class: 'btn', onclick: () => loadDetail(d.candidate) }, 'Try again')) };
 
   const signed = d.entries.filter((e) => e.sign).length;
-  const none = h('p', { class: 'muted' }, 'This student has not logged anything yet.');
+  const none = h('p', { class: 'muted' }, 'This candidate has not logged anything yet.');
   const pages = {
     cases: () => (d.entries.length
       ? core.byWeek(d.entries).map((w) => [
@@ -474,7 +474,7 @@ function detailView() {
     progress: () => procedureProgress(d.entries, d.events, { standard: d.standard, compare: true, note: 'Standard, or set by a supervisor', none: 'No targets yet. A supervisor sets them.' }),
   };
   // its own label: the switch on the Overview under the pop-up is drawn at the same time (segSwitch slides by label)
-  const tabs = segSwitch('What to show about the student', [['cases', 'Cases'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });
+  const tabs = segSwitch('What to show about the candidate', [['cases', 'Cases'], ['progress', 'Progress']], ad.detailTab, (id) => { ad.detailTab = id; panelTop = true; draw(); });
   return {
     head: head(tabs),
     body: [
@@ -487,7 +487,7 @@ function detailView() {
 // ---- Users ---------------------------------------------------------------------------------
 
 // "Show": which kind of account, chosen like the filters in a student's History (filterButton and openFilterSheet in ui.js).
-const SHOW = [['all', 'Everyone'], ['student', 'Students'], ['supervisor', 'Supervisors'], ['admin', 'Administrators']];
+const SHOW = [['all', 'Everyone'], ['student', 'Candidates'], ['supervisor', 'Supervisors'], ['admin', 'Administrators']];
 const searched = () => {
   const q = ad.query.trim().toUpperCase();
   return (ad.users || []).filter((u) => !q || u.id.includes(q) || (u.name || '').toUpperCase().includes(q));
@@ -508,7 +508,7 @@ function usersView() {
   const list = h('div', { class: 'users-list' }); // room under the Show filter (.users-list in style.css)
   // a white card per kind of account with its heading inside (headedCard); in the order the server sends them
   // (administrators, supervisors, students)
-  const HEAD = { admin: 'Administrators', supervisor: 'Supervisors', student: 'Students' };
+  const HEAD = { admin: 'Administrators', supervisor: 'Supervisors', student: 'Candidates' };
   const groups = (rows) => Object.keys(HEAD).map((role) => rows.filter((u) => u.role === role)).filter((g) => g.length)
     .map((g) => headedCard(HEAD[g[0].role], h('ul', { class: 'list' }, g.map(userRow))));
   // while one kind is chosen, as in History: "Showing N of M" and "Show all" (back to Everyone; the search stays)
@@ -543,14 +543,14 @@ async function openStandardTargets() {
   if (r === ENDED) return;
   openTargetsSheet({
     title: 'Standard targets',
-    sub: 'For every student',
-    intro: 'How many of each procedure every student should perform as surgeon. A supervisor can change them for one student. Leave empty for no target.',
+    sub: 'For every candidate',
+    intro: 'How many of each procedure every candidate should perform as surgeon. A supervisor can change them for one candidate. Leave empty for no target.',
     current: r.targets,
     onSave: async (changes) => {
       try {
         const s = await call((t) => api.adminSetStandardTargets(t, changes));
         if (s === ENDED) return;
-        toast('Standard targets saved', { sub: 'Students see them under Progress after the next sync.' });
+        toast('Standard targets saved', { sub: 'Candidates see them under Progress after the next sync.' });
         loadAll({ quiet: true }); // for Recent changes
       } catch (e) {
         toast('Could not save the standard targets', { sub: e.message });
@@ -622,7 +622,7 @@ function openUser(id) {
   if (u.role === 'student') {
     const free = ad.users.filter((x) => x.role === 'supervisor' && !x.disabled && !u.supervisors.some((s) => s.id === x.id));
     people = [
-      group('Supervisors', 'They can see this student\'s cases and sign them.',
+      group('Supervisors', 'They can see this candidate\'s cases and sign them.',
         // a supervisor by name, like on the student's More; the id in grey under it
         u.supervisors.map((s) => person(s.name, s.name !== s.id ? s.id : null, () => act(u.id, (t) => api.adminUnassign(t, s.id, u.id), 'Removed'))),
         'None yet.'),
@@ -631,9 +631,9 @@ function openUser(id) {
   }
   if (u.role === 'supervisor') {
     // a student by candidate number, like everywhere else; the name in grey under it
-    people = group('Students', 'This supervisor can see their cases and sign them.',
+    people = group('Candidates', 'This supervisor can see their cases and sign them.',
       u.students.map((sid) => person(sid, nameOf(sid), () => act(u.id, (t) => api.adminUnassign(t, u.id, sid), 'Removed'))),
-      'None yet. A supervisor adds students in the app, or you add a supervisor to a student here.');
+      'None yet. A supervisor adds candidates in the app, or you add a supervisor to a candidate here.');
   }
 
   const tag = u.disabled ? h('span', { class: 'tag' }, 'Disabled') : !u.password_set ? h('span', { class: 'tag' }, 'First login waiting') : null;
@@ -670,7 +670,7 @@ function openAddSupervisor(u, free) {
 function confirmDelete(u) {
   const what = u.role === 'student'
     ? `Everything about ${u.id} is erased from the server: the account, all ${cases(u.entries)} and the signatures on them.`
-    : `The account ${u.id} is erased from the server. Signatures this person made stay in the students' logbooks, with the name.`;
+    : `The account ${u.id} is erased from the server. Signatures this person made stay in the candidates' logbooks, with the name.`;
   confirmSheet({
     title: `Delete ${u.id} for good?`, text: what,
     extra: h('p', { class: 'note' }, 'This cannot be undone. Use it when a person asks for their data to be deleted, or has left and their data is no longer needed. Backups taken earlier still contain the data.'),
@@ -690,7 +690,7 @@ function openRename(u) {
     placeholder: u.role === 'supervisor' ? 'e.g. Dr Anna Kamara' : 'e.g. Mohamed Kamara',
   });
   const err = h('p', { class: 'error', role: 'alert' }, '');
-  const who = { student: 'The student, their supervisors and administrators see it.', supervisor: 'Students see it next to a signature.', admin: 'It is shown at the top of their own screen.' };
+  const who = { student: 'The candidate, their supervisors and administrators see it.', supervisor: 'Candidates see it next to a signature.', admin: 'It is shown at the top of their own screen.' };
   const save = async () => {
     // the same name (spaces aside): Save just goes back to the account, as after saving, without asking the server
     if (input.value.trim().replace(/\s+/g, ' ') === (u.name || '')) { openUser(u.id); return; }
@@ -781,7 +781,7 @@ function addView() {
     const ids = h('textarea', { id: 'ids', rows: '6', placeholder: 'CC1234 Mohamed Kamara\nCC1235 Fatmata Bangura\nCC1236', value: ad.draft.ids, autocapitalize: 'characters', spellcheck: 'false' });
     ids.addEventListener('input', () => { ad.draft.ids = ids.value; err.textContent = ''; });
     form = h('form', { class: 'setup-form' },
-      label('ids', 'Candidate numbers and names', 'One student per line: the candidate number, then the name. The name can be left out and added later. Paste a whole list if you have one.'),
+      label('ids', 'Candidate numbers and names', 'One candidate per line: the candidate number, then the name. The name can be left out and added later. Paste a whole list if you have one.'),
       ids, err, h('button', { class: 'btn wide', type: 'submit' }, 'Create accounts'));
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -809,7 +809,7 @@ function addView() {
     form = h('form', { class: 'setup-form' },
       label('newid', 'Candidate number', `What they log in with. For example ${role === 'admin' ? 'ADMIN-' : 'SUP-'} and a short name.`), id,
       // only supervisors sign; an administrator's name is only shown at the top of their own screen
-      label('newname', 'Name', role === 'admin' ? 'Shown at the top of their own screen.' : 'Students see it next to a signature.'), name,
+      label('newname', 'Name', role === 'admin' ? 'Shown at the top of their own screen.' : 'Candidates see it next to a signature.'), name,
       err, h('button', { class: 'btn wide', type: 'submit' }, 'Create account'));
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -825,17 +825,17 @@ function addView() {
     });
   }
 
-  const title = { student: 'New students', supervisor: 'New supervisor', admin: 'New administrator' }[role];
+  const title = { student: 'New candidates', supervisor: 'New supervisor', admin: 'New administrator' }[role];
   const back = h('button', {
     class: 'back-btn', type: 'button', 'aria-label': 'Back to the list of users',
     onclick: () => { ad.adding = false; setPageScroll(0); draw(); if (!ad.loading) loadAll({ quiet: true }); },
   });
   return h('section', { class: 'add-tab' },
     h('div', { class: 'detail-head' }, back, h('div', { class: 'detail-title' }, h('h2', {}, 'Add users'))),
-    switcher('addRole', [['student', 'Students'], ['supervisor', 'Supervisor'], ['admin', 'Administrator']], 'Kind of account'),
+    switcher('addRole', [['student', 'Candidates'], ['supervisor', 'Supervisor'], ['admin', 'Administrator']], 'Kind of account'),
     h('div', { class: 'card' },
       h('h3', { class: 'card-head' }, title),
-      h('p', { class: 'muted small card-note' }, `Each new account gets an initial password that works once. ${role === 'student' ? 'Each student' : 'They'} choose${role === 'student' ? 's' : ''} their own at the first login.`),
+      h('p', { class: 'muted small card-note' }, `Each new account gets an initial password that works once. ${role === 'student' ? 'Each candidate' : 'They'} choose${role === 'student' ? 's' : ''} their own at the first login.`),
       form));
 }
 

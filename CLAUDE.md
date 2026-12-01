@@ -19,5 +19,6 @@ Read `PROJECT.md` first (what this is, the rules, where things are, how to make 
 ## Conventions
 - Code, comments, UI text and docs are in English. The product owner often writes in Norwegian; answer in the language they use.
 - UI is for people with low IT literacy on a tablet: big touch targets, short plain words, no jargon, nothing that needs e-mail.
+- A person who logs cases is a **candidate** in everything people read (screens, messages, spreadsheets, docs), never "student". In the code, database and API the same thing is still called `student` (the role id, the `student` field of an entry, `assignments.student`, `/api/sup/students`, `isStudent` …), because ids are never renamed. So "student" in code means candidate; do not write it in new UI text. Careful: `candidate` in the code is the account id (the number) of every account, supervisors and administrators too. See section 2 of `PROJECT.md`.
 - Plain JavaScript modules. Content (procedures, roles, hospitals) lives in `config.js`; logic elsewhere.
 - Keep changes small and say what you could not test. You cannot test on a real tablet or deploy to a host; do not claim that you did.

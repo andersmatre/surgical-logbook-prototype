@@ -159,7 +159,7 @@ test('sync is idempotent, restores data on a second tablet, and stamps the real 
   } finally { await t.s.close(); }
 });
 
-test('students cannot see each other\'s data', async () => {
+test('candidates cannot see each other\'s data', async () => {
   const t = await start();
   try {
     const a = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -291,7 +291,7 @@ async function supervisorReady(t, id = 'SUP-ANNA', name = 'Dr Anna Kamara') {
 }
 const sup = (t, token, path, body = {}) => t.call(`/api/sup/${path}`, { token, body });
 
-test('students cannot create signatures; a supervisor cannot use the logbook sync', async () => {
+test('candidates cannot create signatures; a supervisor cannot use the logbook sync', async () => {
   const t = await start();
   try {
     const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -313,7 +313,7 @@ test('students cannot create signatures; a supervisor cannot use the logbook syn
   } finally { await t.s.close(); }
 });
 
-test('supervisor: add a student, see the entries, sign them; the student receives the signature', async () => {
+test('supervisor: add a candidate, see the entries, sign them; the candidate receives the signature', async () => {
   const t = await start();
   try {
     const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -334,7 +334,7 @@ test('supervisor: add a student, see the entries, sign them; the student receive
     assert.deepEqual(list.map(({ last_received, ...c }) => c), [
       { candidate: 'S001', name: null, mine: false, entries: 2, last_logged: '2026-10-20' },
       { candidate: 'S002', name: null, mine: false, entries: 0, last_logged: null }]);
-    assert.ok(list[0].last_received, 'when the tablet last sent something, like My students');
+    assert.ok(list[0].last_received, 'when the tablet last sent something, like My candidates');
     assert.equal(list[1].last_received, null, 'never');
     assert.equal((await sup(t, supToken, 'assign', { candidate: ' s001 ' })).status, 200);
     assert.equal((await sup(t, supToken, 'assign', { candidate: 'S001' })).status, 200); // adding twice is harmless
@@ -362,13 +362,13 @@ test('supervisor: add a student, see the entries, sign them; the student receive
     const r = await sup(t, supToken, 'sign', { candidate: 'S001', ids: [e1.id, e2.id, e3.id, 'does-not-exist-1', e1.id] });
     assert.equal(r.status, 200);
     assert.equal(r.body.signed, 2);
-    assert.deepEqual(r.body.skipped.map((x) => x.reason).sort(), ['deleted by the student', 'not found']);
+    assert.deepEqual(r.body.skipped.map((x) => x.reason).sort(), ['deleted by the candidate', 'not found']);
     const again = await sup(t, supToken, 'sign', { candidate: 'S001', ids: [e1.id] });
     assert.equal(again.body.signed, 0);
     assert.equal(again.body.skipped[0].reason, 'already signed');
     assert.equal((await sup(t, supToken, 'students')).body.students[0].unsigned, 0);
     assert.equal((await sup(t, supToken, 'targets', { candidate: 'S001', targets: { cs: 5 } })).status, 200);
-    assert.equal((await sup(t, supToken, 'students')).body.students[0].last_received, '2026-10-21T08:00:00.000Z', 'signing and targets are not the student sending');
+    assert.equal((await sup(t, supToken, 'students')).body.students[0].last_received, '2026-10-21T08:00:00.000Z', 'signing and targets are not the candidate sending');
     assert.equal((await sup(t, supToken, 'candidates')).body.candidates[0].last_received, '2026-10-21T08:00:00.000Z');
 
     // the student gets the signatures with the normal sync, including who signed
@@ -383,7 +383,7 @@ test('supervisor: add a student, see the entries, sign them; the student receive
   } finally { await t.s.close(); }
 });
 
-test('targets: only an assigned supervisor sets them, the server checks them, and the student receives them', async () => {
+test('targets: only an assigned supervisor sets them, the server checks them, and the candidate receives them', async () => {
   const t = await start();
   try {
     const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -433,7 +433,7 @@ test('targets: only an assigned supervisor sets them, the server checks them, an
   } finally { await t.s.close(); }
 });
 
-test('standard targets: only an administrator sets them, every student gets them, and a supervisor can change them for one student', async () => {
+test('standard targets: only an administrator sets them, every candidate gets them, and a supervisor can change them for one candidate', async () => {
   const t = await start();
   try {
     const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -472,7 +472,7 @@ test('standard targets: only an administrator sets them, every student gets them
     // a later change of the standard reaches the student where the supervisor did not change it
     await adm(t, admin, 'set_standard_targets', { targets: { cs: 25, appendectomy: 12 } });
     const { currentTargets } = await import('../server/lib.js');
-    assert.deepEqual(currentTargets(t.s.db, 'S001'), { cs: 25, hydrocele: 4 }, 'appendectomy stays without a target for this student');
+    assert.deepEqual(currentTargets(t.s.db, 'S001'), { cs: 25, hydrocele: 4 }, 'appendectomy stays without a target for this candidate');
     // typing the standard number again goes back to the standard (count 0, not none)
     r = await sup(t, supToken, 'targets', { candidate: 'S001', targets: { appendectomy: 12 } });
     assert.deepEqual(r.body.changed, ['appendectomy']);
@@ -486,7 +486,7 @@ test('standard targets: only an administrator sets them, every student gets them
   } finally { await t.s.close(); }
 });
 
-test('a signed entry can no longer be deleted by the student', async () => {
+test('a signed entry can no longer be deleted by the candidate', async () => {
   const t = await start();
   try {
     const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -503,7 +503,7 @@ test('a signed entry can no longer be deleted by the student', async () => {
   } finally { await t.s.close(); }
 });
 
-test('supervisors only reach their own students; removing a student ends the access', async () => {
+test('supervisors only reach their own candidates; removing a candidate ends the access', async () => {
   const t = await start();
   try {
     const s1 = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -520,7 +520,7 @@ test('supervisors only reach their own students; removing a student ends the acc
     // Anna cannot read or sign Ben's student, even with a valid entry id
     assert.equal((await sup(t, anna, 'entries', { candidate: 'S002' })).status, 403);
     assert.equal((await sup(t, anna, 'sign', { candidate: 'S002', ids: [a2.id] })).status, 403);
-    assert.equal((await sup(t, anna, 'sign', { candidate: 'S001', ids: [a2.id] })).body.signed, 0, 'an id that belongs to another student is not found');
+    assert.equal((await sup(t, anna, 'sign', { candidate: 'S001', ids: [a2.id] })).body.signed, 0, 'an id that belongs to another candidate is not found');
 
     // two supervisors can share one student; the student sees both
     await sup(t, anna, 'assign', { candidate: 'S002' });
@@ -639,7 +639,7 @@ async function adminReady(t, id = 'ADMIN-ONE') {
 }
 const adm = (t, token, path, body = {}) => t.call(`/api/admin/${path}`, { token, body });
 
-test('administrator routes are closed to students and supervisors, and administrators have no logbook', async () => {
+test('administrator routes are closed to candidates and supervisors, and administrators have no logbook', async () => {
   const t = await start();
   try {
     const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
@@ -652,7 +652,7 @@ test('administrator routes are closed to students and supervisors, and administr
     }
     assert.equal((await adm(t, null, 'users')).status, 401);
     assert.equal((await t.call('/api/sync', { token: admin, body: { events: [], cursor: 0 } })).status, 403);
-    assert.equal((await sup(t, admin, 'students')).status, 403, 'an administrator cannot sign or add students as a supervisor');
+    assert.equal((await sup(t, admin, 'students')).status, 403, 'an administrator cannot sign or add candidates as a supervisor');
     // an administrator must choose their own password first
     await addUser(t.s.db, 'ADMIN-TWO', 'initial-adm-2', { role: 'admin' });
     const fresh = (await t.call('/api/login', { body: { candidate: 'ADMIN-TWO', password: 'initial-adm-2' } })).body.token;
@@ -703,7 +703,7 @@ test('administrator can reset, disable, enable and log out accounts, but not har
 
     const rst = await adm(t, admin, 'reset', { id: 's001' });
     assert.equal(rst.status, 200);
-    assert.equal((await t.call('/api/sync', { token: student, body: { events: [], cursor: 0 } })).status, 401, 'reset logs the student out everywhere');
+    assert.equal((await t.call('/api/sync', { token: student, body: { events: [], cursor: 0 } })).status, 401, 'reset logs the candidate out everywhere');
     const again = await t.call('/api/login', { body: { candidate: 'S001', password: rst.body.password } });
     assert.equal(again.body.must_change_password, true);
 
@@ -766,7 +766,7 @@ test('administrator can erase an account and its data for good, only after disab
   } finally { await t.s.close(); }
 });
 
-test('administrator assigns supervisors, sees every student, and the audit log records it without passwords', async () => {
+test('administrator assigns supervisors, sees every candidate, and the audit log records it without passwords', async () => {
   const t = await start();
   try {
     const admin = await adminReady(t);
@@ -807,7 +807,7 @@ test('administrator assigns supervisors, sees every student, and the audit log r
   } finally { await t.s.close(); }
 });
 
-test('the overview counts live entries per procedure and per student', async () => {
+test('the overview counts live entries per procedure and per candidate', async () => {
   const t = await start();
   try {
     const admin = await adminReady(t);
@@ -840,7 +840,7 @@ test('the overview counts live entries per procedure and per student', async () 
     assert.equal(s1.signed, 1);
     assert.equal(s1.last_performed_on, '2026-10-05');
     assert.deepEqual(s1.by_procedure.cs, { performed: 1, total: 2 });
-    assert.equal(r.students.find((s) => s.candidate === 'S003').entries, 0, 'students without entries are listed too');
+    assert.equal(r.students.find((s) => s.candidate === 'S003').entries, 0, 'candidates without entries are listed too');
   } finally { await t.s.close(); }
 });
 
@@ -867,7 +867,7 @@ const raw = async (t, token, path, body = {}) => {
   return { status: r.status, headers: r.headers, buf: Buffer.from(await r.arrayBuffer()) };
 };
 
-test('students can have a name; an administrator creates, changes and sees it; supervisors see it for students', async () => {
+test('candidates can have a name; an administrator creates, changes and sees it; supervisors see it for candidates', async () => {
   const t = await start();
   try {
     const admin = await adminReady(t);
@@ -899,7 +899,7 @@ test('students can have a name; an administrator creates, changes and sees it; s
   } finally { await t.s.close(); }
 });
 
-test('CSV exports: counts per student, per hospital and every entry; safe for spreadsheets; administrators only', async () => {
+test('CSV exports: counts per candidate, per hospital and every entry; safe for spreadsheets; administrators only', async () => {
   const t = await start({ now: () => Date.parse('2026-11-09T12:00:00Z') }); // a fixed day: the file names
   try {
     const admin = await adminReady(t);
@@ -930,6 +930,7 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
       assert.match(r.headers.get('content-disposition'), new RegExp(`attachment; filename="logbook-${kind}${named ? '-anonymous' : ''}-2026-11-09\\.csv"`));
       const text = r.buf.toString('utf8');
       assert.ok(text.startsWith('﻿'), 'byte order mark so Excel reads UTF-8');
+      assert.doesNotMatch(text, /student/i, `${kind}: the spreadsheets say candidate, never student`);
       return text.slice(1).split('\r\n').filter(Boolean);
     };
 
@@ -978,7 +979,7 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
     assert.equal(procs.length, 3, 'header, S001 caesarean, S002 appendectomy');
 
     const hosp = await get('hospitals', ';');
-    assert.equal(hosp[0], 'hospital;procedure_id;procedure;observing;assisting;surgeon_supervised;surgeon_independent;performed;total;signed;followup_done;followup_open;students');
+    assert.equal(hosp[0], 'hospital;procedure_id;procedure;observing;assisting;surgeon_supervised;surgeon_independent;performed;total;signed;followup_done;followup_open;candidates');
     assert.ok(hosp.includes('Masanga Hospital;appendectomy;Appendicectomy;0;1;1;0;1;2;0;0;2;1'), hosp.join('\n'));
     assert.ok(hosp.includes('Bo Government Hospital;cs;Caesarean section;1;0;0;0;0;1;0;0;1;1'));
 
@@ -1000,13 +1001,13 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
 
     // ---- anonymous: a code instead of each candidate number and name (supervisors too), the same in every file and download
     const anonEntries = await get('entries', ',', true);
-    assert.match(anonEntries[0], /^student_code,entry_id,/);
+    assert.match(anonEntries[0], /^candidate_code,entry_id,/);
     const all = (await Promise.all(['entries', 'procedures', 'progress', 'followups'].map((k) => get(k, ',', true)))).flat().join('\n');
     for (const secret of ['S001', 'S002', 'HYPERLINK', 'Doe', 'SUP-ANNA']) assert.ok(!all.includes(secret), `${secret} is not in the anonymous files`);
     const codeOf = (line) => line.split(',')[0];
     const s1 = codeOf(anonEntries.find((l) => l.includes(e1.id)));
     assert.match(s1, /^S-[0-9A-F]{8}$/);
-    assert.notEqual(s1, codeOf(anonEntries.find((l) => l.includes(e3.id))), 'two students, two codes');
+    assert.notEqual(s1, codeOf(anonEntries.find((l) => l.includes(e3.id))), 'two candidates, two codes');
     assert.match(anonEntries.find((l) => l.includes(e1.id)), /,yes,yes,V-[0-9A-F]{8},/, 'the supervisor who signed is a code too');
     assert.equal(codeOf((await get('progress', ',', true))[1]), s1, 'the same code in another file');
     assert.equal(codeOf((await get('followups', ',', true))[1]), s1, 'and in Follow-up changes');
@@ -1027,7 +1028,7 @@ test('CSV exports: counts per student, per hospital and every entry; safe for sp
     assert.ok(book.some((l) => l.startsWith('entries,cs_indication,') && l.includes('No longer asked')));
     assert.ok(book.some((l) => l.startsWith('entries,side,') && l.includes('No longer asked')), 'side is no longer asked (since 0.19)');
     assert.ok(book.includes('entries,hernia_technique,,lichtenstein,Lichtenstein'), 'the new question, with its codes');
-    assert.ok(explained.has('student_code'));
+    assert.ok(explained.has('candidate_code'));
 
     assert.equal((await adm(t, admin, 'export', { kind: 'everything' })).status, 400);
     assert.equal((await raw(t, a, 'export', { kind: 'entries' })).status, 403);

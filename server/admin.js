@@ -43,7 +43,7 @@ function usage() {
   console.error([
     'Usage:',
     '  admin.js add <candidate> [--name "Name"] [--password pw]',
-    '  admin.js import <file.csv>   (a line per student: the candidate number, then the name if known)',
+    '  admin.js import <file.csv>   (a line per candidate: the candidate number, then the name if known)',
     '  admin.js add-supervisor <id> [--name "Dr X"] [--password pw]',
     '  admin.js add-admin <id> [--name "Name"] [--password pw]',
     '  admin.js assign <supervisor> <candidate> [<candidate> ...]',
@@ -126,11 +126,11 @@ try {
              (SELECT GROUP_CONCAT(a.supervisor, ' ') FROM assignments a WHERE a.student = u.candidate) AS supervisors,
              (SELECT COUNT(*) FROM assignments a WHERE a.supervisor = u.candidate) AS students
       FROM users u ORDER BY u.role DESC, u.candidate`).all();
-    console.log('account,role,name,status,password_set,last_login,events,supervisors_or_student_count');
+    console.log('account,role,name,status,password_set,last_login,events,supervisors_or_candidate_count');
     for (const r of rows) {
       console.log([
         r.candidate, r.role, r.display_name || '', r.disabled ? 'disabled' : 'active', r.must_change ? 'no (initial)' : 'yes',
-        r.last_login_at || '', r.events, r.role === 'supervisor' ? `${r.students} students` : (r.supervisors || ''),
+        r.last_login_at || '', r.events, r.role === 'supervisor' ? `${r.students} candidates` : (r.supervisors || ''),
       ].join(','));
     }
   } else {

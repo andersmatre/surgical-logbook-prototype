@@ -53,18 +53,21 @@ const { init } = await import('../app.js');
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 const $ = (sel, scope = document) => scope.querySelector(sel);
 const $$ = (sel, scope = document) => [...scope.querySelectorAll(sel)];
-const click = async (el, ms = 300) => { assert.ok(el, 'element to click exists'); el.click(); await wait(ms); };
+// After every tap and form: the screens say "candidate", never "student" (the word stays only in the code; CLAUDE.md).
+const noStudent = () => assert.doesNotMatch(document.body.textContent, /student/i, 'the screens say candidate, never student');
+const click = async (el, ms = 300) => { assert.ok(el, 'element to click exists'); el.click(); await wait(ms); noStudent(); };
 const byText = (sel, text, scope = document) => $$(sel, scope).find((e) => e.textContent.includes(text));
 const submit = async (form, ms = 500) => {
   form.dispatchEvent(new window.Event('submit', { cancelable: true, bubbles: true }));
   await wait(ms);
+  noStudent();
 };
 const type = (input, value) => { input.value = value; input.dispatchEvent(new window.Event('input', { bubbles: true })); };
 const signsOf = (c) => server.db.prepare("SELECT COUNT(*) AS n FROM events WHERE owner = ? AND type = 'sign'").get(c).n;
 
 test.after(async () => { await server.close(); });
 
-test('a supervisor logs in, adds students, signs selected entries, removes a student, logs out', async () => {
+test('a supervisor logs in, adds candidates, signs selected entries, removes a candidate, logs out', async () => {
   await init();
   await wait();
 
@@ -84,35 +87,35 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.ok($('[data-sv]'), 'supervisor screen');
   assert.equal($('.hosp-setup'), null, 'a supervisor is not asked for a hospital');
   assert.match($('.who').textContent, /Supervisor · Dr Anna Kamara/);
-  assert.match($('.main').textContent, /No students yet/);
+  assert.match($('.main').textContent, /No candidates yet/);
   assert.equal(byText('.tab', 'Log'), undefined, 'no logbook tabs');
 
   // ---- Manage students: one page, "Your students" (none yet) then "Add students"; search, add one, the other is still offered
-  assert.deepEqual($$('.nav .tab').map((b) => b.textContent), ['My students', 'Manage students', 'More']);
-  await click(byText('.tab', 'Manage students'));
-  assert.deepEqual($$('.manage > .card.headed > .card-head').map((x) => x.textContent), ['Your students', 'Add students'], 'two parts, each a card with its heading inside, no tabs');
+  assert.deepEqual($$('.nav .tab').map((b) => b.textContent), ['My candidates', 'Manage candidates', 'More']);
+  await click(byText('.tab', 'Manage candidates'));
+  assert.deepEqual($$('.manage > .card.headed > .card-head').map((x) => x.textContent), ['Your candidates', 'Add candidates'], 'two parts, each a card with its heading inside, no tabs');
   assert.equal($('.main h2'), null, 'no heading: the open tab at the top is the name of the page');
   assert.match($('.manage').textContent, /None yet. Add them below./);
   assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1001', 'CC1002']);
   type($('.search'), 'cc1002');
   assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1002']);
   await click(byText('.btn', 'Add', $('.add-list .addrow')));
-  assert.match($('#toast').textContent, /CC1002 is now one of your students/);
+  assert.match($('#toast').textContent, /CC1002 is now one of your candidates/);
   assert.doesNotMatch($('#toast').textContent, /null/);
   assert.doesNotMatch($('.main').textContent, /null|undefined/);
   type($('.search'), '');
-  assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1001'], 'an added student leaves the list');
+  assert.deepEqual($$('.add-list .addrow strong').map((e) => e.textContent), ['CC1001'], 'an added candidate leaves the list');
   type($('.search'), 'zzz');
   assert.match($('.add-list').textContent, /No match/);
   type($('.search'), 'mohamed');
-  assert.match($('.add-list .addrow').textContent, /CC1001\s*Mohamed Kamara/, 'a student can be found by name');
-  assert.match($('.add-list .addrow').textContent, /3 cases · last case logged (\d+ days ago|\d+ \w+)/, 'with how many cases and when the last was logged, like My students');
+  assert.match($('.add-list .addrow').textContent, /CC1001\s*Mohamed Kamara/, 'a candidate can be found by name');
+  assert.match($('.add-list .addrow').textContent, /3 cases · last case logged (\d+ days ago|\d+ \w+)/, 'with how many cases and when the last was logged, like My candidates');
   type($('.search'), '');
   await click(byText('.btn', 'Add', $('.add-list .addrow')));
-  assert.match($('.add-list').textContent, /Every student is already added/);
+  assert.match($('.add-list').textContent, /Every candidate is already added/);
 
   // ---- my students: the one with entries waiting comes first
-  await click(byText('.tab', 'My students'), 500);
+  await click(byText('.tab', 'My candidates'), 500);
   const rows = $$('.srow');
   assert.equal(rows.length, 2);
   assert.match(rows[0].textContent, /CC1001/);
@@ -126,7 +129,7 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   type($('.search'), 'cc 1002');
   assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC1002'], 'and by candidate number');
   type($('.search'), 'zzz');
-  assert.match($('.main').textContent, /None of your students match/);
+  assert.match($('.main').textContent, /None of your candidates match/);
   type($('.search'), '');
   assert.equal($$('.srow').length, 2);
 
@@ -136,7 +139,7 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.ok($('#panel.open .sheet'), 'a pop-up, not a page');
   assert.equal($('#panel .case-title').textContent, 'CC1001');
   assert.match($('#panel .case-sub').textContent, /Mohamed Kamara/);
-  assert.equal($$('.main .srow').length, 2, 'My students is still under it');
+  assert.equal($$('.main .srow').length, 2, 'My candidates is still under it');
   assert.equal($('.main .back-btn'), null, 'no arrow back: Close at the bottom closes it');
   const boxes = $$('.signlist input[type=checkbox]');
   assert.equal(boxes.length, 3);
@@ -148,13 +151,13 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.equal(firstRow.querySelectorAll('.e-sub')[1].textContent, 'Masanga Hospital', 'the hospital, on a line of its own');
   assert.doesNotMatch(firstRow.textContent, /Anaesthesia/, 'the rest is in the pop-up');
   await click(firstRow, 100);
-  assert.ok($('#overlay .sheet .case-title'), 'the case opens, on top of the student');
+  assert.ok($('#overlay .sheet .case-title'), 'the case opens, on top of the candidate');
   assert.match($('#overlay .sheet-head .case-sub').textContent, /^Mohamed Kamara · Operated with supervisor · /, 'whose case it is, before the role');
   assert.equal(byText('.sheet .link', 'Delete'), undefined, 'a supervisor cannot delete');
   await click(byText('.sheet-head .ctab', 'Follow-up'), 50);
   assert.equal(byText('.sheet .btn', 'follow-up'), undefined, 'a supervisor cannot add a follow-up');
   await click(byText('.sheet .btn', 'Close'), 100);
-  assert.ok($('#panel.open'), 'closing the case goes back to the student');
+  assert.ok($('#panel.open'), 'closing the case goes back to the candidate');
   // tapping the tick box only ticks
   $('.signlist .pick').click();
   await wait(50);
@@ -184,14 +187,14 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.equal(signsOf('CC1001'), 2);
   assert.equal($$('.signlist input[type=checkbox]').length, 1, 'one entry is still waiting');
   assert.equal($('.signlist input[type=checkbox]').checked, false, 'the one left out stays unticked after signing');
-  assert.ok($('#panel.open'), 'the student stays open after signing');
+  assert.ok($('#panel.open'), 'the candidate stays open after signing');
   assert.match($('#panel').textContent, /Mohamed Kamara/, 'the name is still there after signing');
   assert.match($('.nav .badge').textContent, /^2$/, 'the badge counts what is still waiting');
   assert.equal(byText('.btn', 'Select cases to sign').disabled, true);
   // the page has three tabs: To sign (open), Signed and Progress
   assert.deepEqual($$('.ctab').map((x) => x.textContent), ['To sign', 'Signed', 'Progress']);
   assert.equal($('.ctab.on').textContent, 'To sign');
-  assert.match($('.nav .tab.on').textContent, /My students/, 'a student\'s page is part of My students: that tab stays chosen');
+  assert.match($('.nav .tab.on').textContent, /My candidates/, 'a candidate\'s page is part of My candidates: that tab stays chosen');
   assert.equal($$('.entry .tag.ok').length, 0, 'the signed ones are under Signed');
   await click(byText('.ctab', 'Signed'), 50);
   assert.equal($$('.entry .tag.ok').length, 2);
@@ -225,7 +228,7 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.match($('#panel').textContent, /No targets yet/);
   const ptiles = () => $$('#panel .ptile').map((t) => t.querySelector('.prow-top').textContent);
   assert.deepEqual($$('#panel .card-head').map((x) => x.textContent), ['Procedures with a target', 'Procedures without a target']);
-  assert.deepEqual(ptiles(), ['Appendicectomy1 case', 'Caesarean section1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'every procedure with a case, like the student sees it');
+  assert.deepEqual(ptiles(), ['Appendicectomy1 case', 'Caesarean section1 case', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'every procedure with a case, like the candidate sees it');
   await click(byText('#panel .btn', 'Set targets'), 100);
   assert.match($('.sheet h3').textContent, /Targets for CC1001/);
   assert.equal($('.sheet .targets-name').textContent, 'Mohamed Kamara', 'the name under the heading');
@@ -233,7 +236,7 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.equal($('.sheet .trow label').textContent, 'Inguinal hernia repair', 'those on the standard New case list first');
   await click(byText('.sheet .btn', 'Save'), 50);
   assert.equal($('#overlay.open'), null, 'Save with nothing changed just closes');
-  assert.ok($('#panel.open'), 'back on the student');
+  assert.ok($('#panel.open'), 'back on the candidate');
   await click(byText('#panel .btn', 'Set targets'), 100);
   type($('#t-cs'), '30');
   type($('.sheet .search'), 'appendic');
@@ -245,7 +248,7 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   await click(byText('.sheet .btn', 'Save'), 700);
   assert.match($('#toast').textContent, /Targets saved/);
   assert.deepEqual(ptiles(), ['Appendicectomy1 / 10', 'Caesarean section1 / 30', 'Laparotomy – other1 case', 'Scrotal hydrocele1 case'], 'performed out of the target, on top');
-  assert.match($('#panel').textContent, /The student sees these under Progress\./);
+  assert.match($('#panel').textContent, /The candidate sees these under Progress\./);
   // change one and remove the other (an empty field is no target)
   await click(byText('#panel .btn', 'Change targets'), 100);
   assert.equal($('#t-cs').value, '30', 'the current targets are filled in');
@@ -268,7 +271,7 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.match(tileText('Caesarean section'), /Standard: 20/, 'different from the standard: it says so');
   assert.doesNotMatch(tileText('Laparotomy – other'), /Standard/, 'the same as the standard: nothing more');
   await click(byText('#panel .btn', 'Change targets'), 100);
-  assert.match($('.sheet').textContent, /The standard for every student is filled in/);
+  assert.match($('.sheet').textContent, /The standard for every candidate is filled in/);
   assert.equal($('#t-lap_other').value, '3', 'the standard is filled in');
   const noteOf = (id) => $(`#t-${id}`).closest('.trow').querySelector('.std-note').textContent;
   assert.equal(noteOf('cs'), 'Standard: 20', 'beside the number that differs from the standard');
@@ -290,20 +293,20 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.equal($$('.main .srow').length, 2);
   await click(byText('.srow', 'CC1001'), 500);
   assert.equal($('#panel .ctab.on').textContent, 'To sign');
-  assert.equal(byText('#panel button', 'Remove'), undefined, 'no Remove in the pop-up: that is under Manage students');
+  assert.equal(byText('#panel button', 'Remove'), undefined, 'no Remove in the pop-up: that is under Manage candidates');
   await click(byText('#panel .sheet-foot .btn', 'Close'), 500);
 
   // ---- remove a student under Manage students, Your students: a row each with Remove, which asks; access ends
-  await click(byText('.tab', 'Manage students'), 500);
-  assert.deepEqual($$('.mine-list .addrow strong').map((e) => e.textContent).sort(), ['CC1001', 'CC1002'], 'your students');
+  await click(byText('.tab', 'Manage candidates'), 500);
+  assert.deepEqual($$('.mine-list .addrow strong').map((e) => e.textContent).sort(), ['CC1001', 'CC1002'], 'your candidates');
   assert.equal($('.mine-list [aria-label="Remove CC1001"]').className, 'btn small danger', 'filled red');
   await click($('[aria-label="Remove CC1001"]'), 100);
   assert.match($('.sheet').textContent, /Remove CC1001\?/);
   await click(byText('.sheet .btn', 'Remove'), 700);
-  assert.match($('#toast').textContent, /CC1001 is no longer one of your students/);
-  assert.deepEqual($$('.mine-list .addrow strong').map((e) => e.textContent), ['CC1002'], 'gone from Your students');
-  assert.ok(byText('.add-list .addrow', 'CC1001'), 'and offered under Add students again');
-  await click(byText('.tab', 'My students'), 500);
+  assert.match($('#toast').textContent, /CC1001 is no longer one of your candidates/);
+  assert.deepEqual($$('.mine-list .addrow strong').map((e) => e.textContent), ['CC1002'], 'gone from Your candidates');
+  assert.ok(byText('.add-list .addrow', 'CC1001'), 'and offered under Add candidates again');
+  await click(byText('.tab', 'My candidates'), 500);
   assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC1002']);
   assert.equal((await post('/api/sup/entries', (await post('/api/login', null, { candidate: 'SUP-ANNA', password: 'sup-own-secret-1' })).token, { candidate: 'CC1001' })).error, 'not_assigned');
 
@@ -316,10 +319,10 @@ test('a supervisor logs in, adds students, signs selected entries, removes a stu
   assert.equal($('details.advanced summary .muted').textContent, 'About', 'the line under "Advanced" says what is inside');
   assert.deepEqual($$('details.advanced .fact-text > span').map((x) => x.textContent), ['Version', 'Your data']);
   await click(byText('details.advanced .fact', 'Your data').querySelector('.change'));
-  assert.match($('.sheet').textContent, /Which students you added/, 'a supervisor reads what is stored about supervisors');
-  assert.doesNotMatch($('.sheet').textContent, /Each case you log/, 'and not what is stored about students');
-  assert.doesNotMatch($('.sheet').textContent, /The supervisors who added you/, 'nor who can see a student\'s data');
-  assert.match($('.sheet').textContent, /Your students see your name/);
+  assert.match($('.sheet').textContent, /Which candidates you added/, 'a supervisor reads what is stored about supervisors');
+  assert.doesNotMatch($('.sheet').textContent, /Each case you log/, 'and not what is stored about candidates');
+  assert.doesNotMatch($('.sheet').textContent, /The supervisors who added you/, 'nor who can see a candidate\'s data');
+  assert.match($('.sheet').textContent, /Your candidates see your name/);
   await click(byText('.sheet .btn', 'Close'));
   const dbs = (await indexedDB.databases()).map((d) => d.name);
   assert.deepEqual(dbs.filter((x) => /SUP-ANNA|surgical-logbook/.test(x)), [], 'no local logbook database for a supervisor');
@@ -336,7 +339,7 @@ test('a supervisor whose session ended is sent back to login', async () => {
   assert.ok($('[data-sv]'));
   assert.equal($$('.srow').length, 1, 'the list is loaded fresh from the server after a new login');
   server.db.prepare('DELETE FROM sessions').run();
-  await click(byText('.tab', 'My students'), 500); // the list is fetched again: the server says the session ended
+  await click(byText('.tab', 'My candidates'), 500); // the list is fetched again: the server says the session ended
   assert.ok($('#cand'), 'back at the login screen');
   assert.match(document.body.textContent, /session has ended/);
   assert.equal($('[data-sv]'), null, 'nothing from the supervisor screen is left on show');

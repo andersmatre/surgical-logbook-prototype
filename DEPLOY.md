@@ -1,6 +1,6 @@
 # Putting the server online
 
-This explains how to get the logbook server running on the internet so students can log in from their tablets.
+This explains how to get the logbook server running on the internet so candidates can log in from their tablets.
 It was written from the documentation and published prices of the hosts below. **The Fly.io steps (option A) have since been used for the current deployment** (see "Current deployment" below); the other options (B and C) have not been run. The server itself is tested and was started and used over HTTP locally.
 
 ## Current deployment
@@ -10,7 +10,7 @@ Status as reported by the product owner on 2026-10-28. It was not checked by the
 | | |
 |---|---|
 | Host | Fly.io, option A below, set up with the settings in `fly.toml` |
-| Address | `https://capacare-logbook.fly.dev` (students install the app from here; changing it means reinstalling on every tablet) |
+| Address | `https://capacare-logbook.fly.dev` (candidates install the app from here; changing it means reinstalling on every tablet) |
 | Setup | App `capacare-logbook`, region Stockholm (`arn`), one 512 MB machine, one volume `logbook_data` mounted at `/data` |
 | Works in | Chrome on a Windows PC and on an iPhone |
 | Not yet tried | A Samsung tablet (installing from the home screen, offline use, speed), supervisors on a second device |
@@ -46,9 +46,9 @@ docker compose up --build
 docker compose exec logbook node --no-warnings=ExperimentalWarning server/admin.js add-admin ADMIN-ANDERS --name "Anders"
 ```
 
-Then log in as the administrator and create supervisors and students under Manage users, Add users.
+Then log in as the administrator and create supervisors and candidates under Manage users, Add users.
 
-Open `http://localhost:8080`. The server serves the app itself, exactly as a rented server will. Use two browser profiles (or one normal and one private window) to be a student and a supervisor at the same time. `docker compose down` stops it and keeps the data; `docker compose down -v` deletes the database. (`docker-compose.yml` has not been run by its author: no Docker was available where it was written.)
+Open `http://localhost:8080`. The server serves the app itself, exactly as a rented server will. Use two browser profiles (or one normal and one private window) to be a candidate and a supervisor at the same time. `docker compose down` stops it and keeps the data; `docker compose down -v` deletes the database. (`docker-compose.yml` has not been run by its author: no Docker was available where it was written.)
 
 **Without Docker:** `npm run local` starts the server with the settings in `local.env`; create the first administrator with `npm run admin -- add-admin ADMIN-ANDERS --name "Anders"`.
 
@@ -61,7 +61,7 @@ Open `http://localhost:8080`. The server serves the app itself, exactly as a ren
 ## Decide first
 
 1. **Whose account hosts it?** Preferably a CapaCare or project account that more than one person can recover, not only your private card. See the handover checklist in `PROJECT.md`.
-2. **What address?** A host gives you one for free (for example `https://something.fly.dev`). A nicer address (`logbook.example.org`) needs a domain; whoever manages CapaCare's domain can add one record. Students install the app *from this address*, so changing it later means reinstalling on every tablet. Decide before you hand it to anyone.
+2. **What address?** A host gives you one for free (for example `https://something.fly.dev`). A nicer address (`logbook.example.org`) needs a domain; whoever manages CapaCare's domain can add one record. Candidates install the app *from this address*, so changing it later means reinstalling on every tablet. Decide before you hand it to anyone.
 3. **Who is the data controller?** Settle this before real data is stored (`PROJECT.md` section 9 and 14).
 
 ## Option A: Fly.io (least work; suggested for the trial)
@@ -100,7 +100,7 @@ Install the Fly command-line tool (`flyctl`) and sign in (`fly auth login`). In 
    fly secrets unset ADMIN_PASSWORD
    ```
 
-   Create supervisors and students in the app (**Manage users → Add users**). Each gets an initial password that is shown **once**; pass it on through CapaCare. Later administrators are created the same way, in the app.
+   Create supervisors and candidates in the app (**Manage users → Add users**). Each gets an initial password that is shown **once**; pass it on through CapaCare. Later administrators are created the same way, in the app.
 
 4. Open the address (`fly status` shows it) and run the checklist below.
 
@@ -160,13 +160,13 @@ Do all of these before you give the address to anyone:
 
 - [ ] `https://<address>/api/health` shows `{"ok":true}`.
 - [ ] Opening `https://<address>` shows the login screen.
-- [ ] On a real tablet in Chrome: log in with a test student, choose a password, log a procedure; no sync button is shown at the top right when everything is sent.
+- [ ] On a real tablet in Chrome: log in with a test candidate, choose a password, log a procedure; no sync button is shown at the top right when everything is sent.
 - [ ] "Add to Home screen" works and the app opens from the icon.
 - [ ] Switch on airplane mode: the app still opens and logs; switch it off: the "Offline" button at the top right goes away.
-- [ ] Log in as a test supervisor on another device, add the student, sign the entry; the student sees the signature after switching to another app and back (the app syncs when it comes back on the screen).
+- [ ] Log in as a test supervisor on another device, add the candidate, sign the entry; the candidate sees the signature after switching to another app and back (the app syncs when it comes back on the screen).
 - [ ] Log out and log in on a second device: the entries come back.
 - [ ] **Take a backup and restore it** (below). Do not skip this.
-- [ ] Delete the test accounts' data, or start with a fresh database, before real students start.
+- [ ] Delete the test accounts' data, or start with a fresh database, before real candidates start.
 
 ## Backups
 
@@ -196,7 +196,7 @@ The app downloads a plain database file, the same as the command line makes.
 3. Start the server and check the list: `admin.js list`.
 4. Only if you restored a **disk snapshot** from the host instead of a backup file: run `admin.js mark-restored`. A backup file made by the app or by `admin.js backup` does not need this.
 
-What happens next, by itself: each backup file has its own database id, and the tablets notice the change at their next sync. They send the students' entries, follow-ups and deletes again (also those made after the backup) and fetch everything from the start. Tell the supervisors to check their students: signatures and targets (also standard targets) made after the backup are lost and must be done again, and so are accounts created after it.
+What happens next, by itself: each backup file has its own database id, and the tablets notice the change at their next sync. They send the candidates' entries, follow-ups and deletes again (also those made after the backup) and fetch everything from the start. Tell the supervisors to check their candidates: signatures and targets (also standard targets) made after the backup are lost and must be done again, and so are accounts created after it.
 
 **On Fly** (tried on 2026-11-23 with a backup downloaded from the app: an account created after the backup was gone afterwards, and the administrator could log in). `fly ssh console` does not work on a stopped machine, so the file is swapped while the server runs and the machine is restarted at once. Do it when nobody is using the app; anything sent between the swap and the restart is lost.
 

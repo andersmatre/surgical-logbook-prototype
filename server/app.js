@@ -170,7 +170,7 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
   function assignedStudent(a, body) {
     const c = normCandidate(body.candidate);
     if (!validCandidate(c) || !isAssigned(db, a.candidate, c)) {
-      throw new HttpError(403, 'not_assigned', 'This candidate is not one of your students.');
+      throw new HttpError(403, 'not_assigned', 'This candidate is not one of yours.');
     }
     return c;
   }
@@ -315,7 +315,7 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
       const body = await readJson(req);
       try { assign(db, a.candidate, normCandidate(body.candidate), { now: new Date(now()), actor: a.candidate }); }
       catch (e) {
-        if (e instanceof LookupError) throw new HttpError(404, 'no_such_candidate', 'There is no active student with that candidate number.');
+        if (e instanceof LookupError) throw new HttpError(404, 'no_such_candidate', 'There is no active candidate with that number.');
         throw e;
       }
       return send(res, 200, { ok: true });
@@ -467,7 +467,7 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
         else {
           try { assign(db, sup.candidate, stu.candidate, { now: new Date(now()), actor: a.candidate }); }
           catch (e) {
-            if (e instanceof LookupError) throw new HttpError(400, 'cannot_assign', 'That needs an active supervisor and an active student.');
+            if (e instanceof LookupError) throw new HttpError(400, 'cannot_assign', 'That needs an active supervisor and an active candidate.');
             throw e;
           }
         }
@@ -476,7 +476,7 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
 
       if (action === 'entries') {
         const t = accountOf(body.candidate);
-        if (t.role !== 'student') throw new HttpError(400, 'not_a_student', 'Only students have cases.');
+        if (t.role !== 'student') throw new HttpError(400, 'not_a_student', 'Only candidates have cases.');
         return send(res, 200, { ...eventsPage(t.candidate, cursorOf(body), supervisorView), standard_targets: standardTargets(db) });
       }
 

@@ -1,7 +1,7 @@
 // config.js — content, not logic: procedures, roles, questions, hospitals and the privacy notice.
 // (Targets are set per student by a supervisor in the app; accounts are made by an administrator in the app.)
 
-export const APP_VERSION = '0.19.5';
+export const APP_VERSION = '0.19.6';
 
 // Where the logbook server lives. '' = the same address the app was loaded from
 // (when the server also serves the app). If the app is hosted elsewhere, for example
@@ -123,18 +123,20 @@ export const findProcedure = (id) => ALL_PROCEDURES.find((p) => p.id === id);
 // is still a procedure of its own (targets, counts, spreadsheets). Heading ids start with h_, so they can never be
 // taken for a procedure id. Never rename or reuse one.
 export const PROCEDURE_HEADINGS = [
-  { id: 'h_hernia', name: 'Hernia', group: 'soft', ids: ['ing_hernia', 'umb_hernia', 'fem_hernia', 'ventral_hernia'] },
+  { id: 'h_hernia', name: 'Hernia repair', group: 'soft', ids: ['ing_hernia', 'umb_hernia', 'fem_hernia', 'ventral_hernia'] },  // called Hernia until 0.19.5
   { id: 'h_laparotomy', name: 'Laparotomy', group: 'soft', ids: ['lap_gastric_perf', 'lap_typhoid_perf', 'lap_stoma_reversal', 'strang_hernia', 'lap_other'] },
   { id: 'h_amputation', name: 'Amputation', group: 'ortho', ids: ['amp_ak', 'amp_bk', 'amp_foot', 'amp_toe', 'amp_hand', 'amp_finger', 'amp_other'] },
+  // since 0.19.6 (CapaCare's e-mail named it); the debridement for osteomyelitis is under Orthopaedics, so not here
+  { id: 'h_wound', name: 'Wound management', group: 'soft', ids: ['dressing', 'wound_suturing', 'debridement', 'secondary_closure', 'skin_graft'] },
 ];
 export const findHeading = (id) => PROCEDURE_HEADINGS.find((x) => x.id === id);
 // A list of procedure and heading ids as procedure ids, each heading replaced by its kinds.
 export const expandHeadings = (ids) => ids.flatMap((id) => (findHeading(id) ? findHeading(id).ids : [id]));
 
-// The rows on the Log tab (New case), the same for every student: under "Operations" CapaCare's list (2026-12),
+// The rows on the Log tab (New case), the same for every candidate: under "Operations" CapaCare's list (2026-12),
 // procedures and headings; under "Deliveries" every way of giving birth. Every other operation is in "All operations"
 // (Find another operation).
-export const LOG_OPERATIONS = ['h_hernia', 'appendectomy', 'h_laparotomy', 'h_amputation', 'debridement', 'dressing', 'hydrocele'];
+export const LOG_OPERATIONS = ['h_hernia', 'appendectomy', 'h_laparotomy', 'h_amputation', 'h_wound', 'hydrocele'];
 export const LOG_DELIVERIES = ['normal_delivery', 'cs', 'vacuum_delivery', 'forceps_delivery', 'breech_extraction', 'destructive_delivery'];
 // The procedures on the Log tab, each once, in that order (the first ones a supervisor sees when setting targets).
 export const PROCEDURES_TOP = [...new Set(expandHeadings([...LOG_OPERATIONS, ...LOG_DELIVERIES]))].map(findProcedure);
@@ -406,19 +408,19 @@ export const PRIVACY = {
       { for: 'student', text: 'Each case you log: the procedure, your role, the date, the hospital and your answers to the questions.' },
       { for: 'student', text: 'What happened to the patient afterwards (the follow-up), when you add it.' },
       { for: 'student', text: 'Which supervisors added you, what they signed and the targets they set for you.' },
-      { for: 'supervisor', text: 'Which students you added, which cases you signed and the targets you set.' },
+      { for: 'supervisor', text: 'Which candidates you added, which cases you signed and the targets you set.' },
       { for: 'admin', text: 'What you change on accounts and which files you download (the list of recent changes).' },
     ]],
     ['Why', [
       { for: 'student', text: 'So you can keep your logbook, your supervisor can sign it, and CapaCare can follow the training programme.' },
-      { for: 'supervisor', text: 'So students can keep their logbook, you can sign it, and CapaCare can follow the training programme.' },
-      { for: 'admin', text: 'So students can keep their logbook, supervisors can sign it, and CapaCare can follow the training programme.' },
+      { for: 'supervisor', text: 'So candidates can keep their logbook, you can sign it, and CapaCare can follow the training programme.' },
+      { for: 'admin', text: 'So candidates can keep their logbook, supervisors can sign it, and CapaCare can follow the training programme.' },
       'Your data is only used for research if an ethics committee has approved it and you have agreed.',
     ]],
     ['Who can see it', [
       'You.',
       { for: 'student', text: 'The supervisors who added you.' },
-      { for: 'supervisor', text: 'Your students see your name next to your signatures and targets.' },
+      { for: 'supervisor', text: 'Your candidates see your name next to your signatures and targets.' },
       'CapaCare administrators.',
     ]],
     ['Where it is kept', [

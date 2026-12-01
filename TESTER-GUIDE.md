@@ -53,14 +53,14 @@ You need internet for all of this (the supervisor screens do not work offline).
 
 1. Open the link in Chrome, add it to the Home screen, and open it from there.
 2. Log in with your **supervisor number** and the password you were given. Choose your own password and keep it to yourself.
-3. Tap **Manage students**. Under **Add students**, find the candidate numbers of the students you supervise and tap **Add**. The student can see your name, so nobody is added in secret.
-4. Tap **My students**. A student with cases waiting shows "to sign". Tap the student.
+3. Tap **Manage candidates**. Under **Add candidates**, find the candidate numbers of the candidates you supervise and tap **Add**. The candidate can see your name, so nobody is added in secret.
+4. Tap **My candidates**. A candidate with cases waiting shows "to sign". Tap the candidate.
 5. Look at the list under **To sign**. Nothing is ticked at first. **Tick the cases you supervised** ("Select all" ticks every one), then tap **Sign**. Only sign procedures you supervised and that are correct. A signature cannot be undone.
 6. Tell us:
    - What was confusing or slow?
    - Would you do this after each operation, once a day or once a week? Where would you be when you do it?
    - Did you have internet when you wanted to sign? If not, how often does that happen?
-   - Is it right that you can add students yourself, or should someone else decide?
+   - Is it right that you can add candidates yourself, or should someone else decide?
    - What is missing?
 
 Tip: if you can, record your screen while doing this (swipe down from the top, "Screen recorder") and send us the video.
@@ -70,7 +70,7 @@ Tip: if you can, record your screen while doing this (swipe down from the top, "
 You need internet. You never need a command line for this.
 
 1. Log in with your candidate number (for example `ADMIN-ANNA`) and choose your own password.
-2. **Add people:** **Manage users**, then **Add users**. Choose Students, Supervisor or Administrator. For students, type one per line: the candidate number, then the name (you can paste a list). Tap **Create accounts**.
+2. **Add people:** **Manage users**, then **Add users**. Choose Candidates, Supervisor or Administrator. For candidates, type one per line: the candidate number, then the name (you can paste a list). Tap **Create accounts**.
 3. **Hand out the passwords:** the new initial passwords are shown **once**. Write them down or tap **Copy all**. Give each person their own, through CapaCare, one at a time, not in a group chat. They choose their own password at the first login.
 4. **Forgotten password:** **Manage users**, tap the person, **New password**. They get a new initial password, shown once.
 5. **Someone leaves:** tap the person, **Disable**. Their cases stay. To erase a person who asks for it: disable first, then "Delete account and data for good".

@@ -33,7 +33,9 @@ const { init } = await import('../app.js');
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 const $ = (sel, scope = document) => scope.querySelector(sel);
 const $$ = (sel, scope = document) => [...scope.querySelectorAll(sel)];
-const click = async (el, ms) => { assert.ok(el, 'element to click exists'); el.click(); await wait(ms); };
+// After every tap and form: the screens say "candidate", never "student" (the word stays only in the code; CLAUDE.md).
+const noStudent = () => assert.doesNotMatch(document.body.textContent, /student/i, 'the screens say candidate, never student');
+const click = async (el, ms) => { assert.ok(el, 'element to click exists'); el.click(); await wait(ms); noStudent(); };
 const byText = (sel, text, scope = document) => $$(sel, scope).find((e) => e.textContent.includes(text));
 // Tap a role, then Save (every detail question is optional).
 // Saves without answering the questions, so it confirms "Save anyway".
@@ -55,6 +57,7 @@ const openProc = async (name, heading) => {
 const submit = async (form, ms = 300) => {
   form.dispatchEvent(new window.Event('submit', { cancelable: true, bubbles: true }));
   await wait(ms);
+  noStudent();
 };
 const serverEvents = () => server.db.prepare("SELECT COUNT(*) AS n FROM events WHERE owner = 'CC1234'").get().n;
 
@@ -101,8 +104,8 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.match($('.sheet').textContent, /What is stored/);
   assert.doesNotMatch($('.sheet').textContent, /What is never stored/);
   assert.deepEqual($$('.sheet .pv-card h4').map((x) => x.textContent), ['What is stored', 'Why', 'Who can see it', 'Where it is kept', 'How long it is kept', 'Your rights'], 'one grey card per part');
-  assert.match($('.sheet').textContent, /Each case you log/, 'a student reads what is stored about students');
-  assert.doesNotMatch($('.sheet').textContent, /Which students you added/, 'and not what is stored about supervisors');
+  assert.match($('.sheet').textContent, /Each case you log/, 'a candidate reads what is stored about candidates');
+  assert.doesNotMatch($('.sheet').textContent, /Which candidates you added/, 'and not what is stored about supervisors');
   assert.match($('.sheet').textContent, /Who can see it/);
   assert.match($('.sheet').textContent, /have your account and your data deleted/);
   await click(byText('.sheet .btn', 'Close'));
@@ -163,13 +166,13 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.deepEqual($$('.card.headed > .card-head').map((x) => x.textContent), ['Operations', 'Deliveries'], 'each heading inside its card');
   const [ops, dels] = $$('.proc-list');
   const opNames = () => $$('.proc-name', $$('.proc-list')[0]).map((x) => x.textContent);
-  assert.deepEqual(opNames(), ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele'], 'CapaCare\'s list, the same for every student');
+  assert.deepEqual(opNames(), ['Hernia repair', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Wound management', 'Scrotal hydrocele'], 'CapaCare\'s list, the same for every candidate');
   assert.deepEqual($$('.proc-name', dels).map((x) => x.textContent), ['Normal delivery', 'Caesarean section', 'Vacuum delivery', 'Forceps delivery', 'Breech extraction', 'Destructive delivery (craniotomy)']);
   assert.equal($$('.proc').filter((x) => x.textContent.includes('Caesarean section')).length, 1, 'a caesarean is listed once, under Deliveries');
   assert.ok($$('.proc-count').every((x) => /(^|· )0 cases$/.test(x.textContent)), 'every row says how many cases, also none');
-  assert.equal(procRow('Hernia').querySelector('.proc-count').textContent, '0 cases', 'a heading counts the cases of all its kinds');
-  assert.equal(procRow('Hernia').querySelector('.proc-side > .proc-kinds + .proc-open').previousElementSibling.textContent, '4 options', 'how many kinds ("options"), on the right next to the arrow');
-  assert.ok(procRow('Hernia').querySelector('.proc-open') && !procRow('Hernia').querySelector('.proc-add'), 'an arrow: it opens something, it does not log');
+  assert.equal(procRow('Hernia repair').querySelector('.proc-count').textContent, '0 cases', 'a heading counts the cases of all its kinds');
+  assert.equal(procRow('Hernia repair').querySelector('.proc-side > .proc-kinds + .proc-open').previousElementSibling.textContent, '4 options', 'how many kinds ("options"), on the right next to the arrow');
+  assert.ok(procRow('Hernia repair').querySelector('.proc-open') && !procRow('Hernia repair').querySelector('.proc-add'), 'an arrow: it opens something, it does not log');
   // a heading opens its kinds; a kind opens the new case on top of it: Cancel goes back to the kinds, Save closes all
   await click(procRow('Laparotomy'), 50);
   assert.equal($('.sheet h3').textContent, 'Laparotomy');
@@ -205,7 +208,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.deepEqual($$('.sheet .plist-group').map((x) => x.textContent), ['Soft tissue']);
   // the heading Hernia with all its kinds under it, and the laparotomy for a strangulated hernia under Laparotomy
   assert.deepEqual($$('.sheet .plist .row-btn').map((r) => [r.className, r.textContent]), [
-    ['row-btn heading', 'Hernia'], ['row-btn kind', 'Inguinal hernia repair'], ['row-btn kind', 'Umbilical hernia repair'],
+    ['row-btn heading', 'Hernia repair'], ['row-btn kind', 'Inguinal hernia repair'], ['row-btn kind', 'Umbilical hernia repair'],
     ['row-btn kind', 'Femoral hernia repair'], ['row-btn kind last', 'Ventral hernia repair'],
     ['row-btn heading', 'Laparotomy'], ['row-btn kind last', 'Laparotomy – strangulated hernia']], 'no "kinds" here: the folder lines show it; the last kind shown ends the line');
   // a procedure opens on top of the list; Cancel (or the dark layer) closes only the procedure, the list is as it was
@@ -446,7 +449,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.equal($$('.entry').length, 3);
   assert.equal($$('.tag.ok').length, 3, 'signatures came back too');
   assert.match($('.entry').textContent, /Signed$/);
-  assert.deepEqual($$('.entry .e-sub').map((t) => t.textContent.split(' · ')[0]).sort(), ['Assisted', 'Observed', 'Operated on my own'], 'History says what the student did, in the past tense');
+  assert.deepEqual($$('.entry .e-sub').map((t) => t.textContent.split(' · ')[0]).sort(), ['Assisted', 'Observed', 'Operated on my own'], 'History says what the candidate did, in the past tense');
 
   // ---- History: show only one role, or one procedure
   await click(byText('.filter', 'Role'));
@@ -472,7 +475,7 @@ test('logging out with unsent entries warns and offers to lose them', async () =
   // still logged in as CC1234 from the previous test
   window.dispatchEvent(new window.Event('offline'));
   await click(byText('.tab', 'New case'));
-  await openProc('Inguinal hernia repair', 'Hernia');
+  await openProc('Inguinal hernia repair', 'Hernia repair');
   await logAs('Surgeon, supervised', 200);
   await click(byText('.tab', 'More'));
   await click(byText('.btn', 'Log out'), 200);
@@ -489,7 +492,7 @@ test('a session ended by the server returns to login and keeps the local entries
   const before = serverEvents();
   server.db.prepare('DELETE FROM sessions').run(); // e.g. the account was disabled, or the password changed elsewhere
   await click(byText('.tab', 'New case'));
-  await openProc('Umbilical hernia repair', 'Hernia');
+  await openProc('Umbilical hernia repair', 'Hernia repair');
   await logAs('Observed', 500);
   assert.ok($('#cand'), 'back at the login screen');
   assert.match(document.body.textContent, /session has ended/);
@@ -498,7 +501,7 @@ test('a session ended by the server returns to login and keeps the local entries
   $('#cand').value = 'CC1234';
   $('#pw').value = 'even-better-secret-2';
   await submit($('.setup-form'), 700);
-  assert.equal(procRow('Hernia').querySelector('.proc-count').textContent, '2 cases', 'the entry made while logged out is still there (with the inguinal hernia: a heading counts its kinds)');
+  assert.equal(procRow('Hernia repair').querySelector('.proc-count').textContent, '2 cases', 'the entry made while logged out is still there (with the inguinal hernia: a heading counts its kinds)');
   await wait(400);
   assert.equal(serverEvents(), before + 1, 'and it reached the server after logging in again');
 });

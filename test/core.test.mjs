@@ -79,7 +79,7 @@ test('events pulled from the server are stored once and count as already sent', 
   assert.equal(core.derive(events).length, 2);
 });
 
-test('each student has a separate local database', async () => {
+test('each candidate has a separate local database', async () => {
   core.useUser('S001');
   await core.wipeAll();
   await core.logEntry({ ...base, procedure: 'cs', role: 'observing' });
@@ -129,7 +129,7 @@ test('targets: the newest target event for a procedure wins, and 0 removes it', 
   assert.deepEqual(core.targets([t('cs', 20, '2026-11-03T09:00:00Z'), t('cs', 30, '2026-11-01T10:00:00Z')]), { cs: 20 }, 'by time, not by order in the list');
 });
 
-test('targets: the standard for every student, with what a supervisor changed for this student', () => {
+test('targets: the standard for every candidate, with what a supervisor changed for this candidate', () => {
   const t = (procedure, count, ts, over = {}) => ({ id: `${procedure}-${ts}`, type: 'target', procedure, count, ts, ...over });
   const standard = { cs: 20, appendectomy: 10, laparotomy: 5 };
   assert.deepEqual(core.targets([], standard), standard, 'no own targets: the standard');
@@ -218,7 +218,9 @@ test('the procedure list: ids are valid and unique, every group and Log-tab butt
     for (const id of x.ids) assert.equal(cfg.PROCEDURES.find((p) => p.id === id)?.group, x.group, `${id} is an offered operation in the heading's group`);
   }
   assert.deepEqual(cfg.LOG_OPERATIONS.map((id) => (cfg.findHeading(id) || cfg.findProcedure(id)).name),
-    ['Hernia', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Debridement (removing dead tissue)', 'Wound cleaning and dressing', 'Scrotal hydrocele'], 'CapaCare\'s list');
+    ['Hernia repair', 'Appendicectomy', 'Laparotomy', 'Amputation', 'Wound management', 'Scrotal hydrocele'], 'CapaCare\'s list');
+  assert.deepEqual(cfg.findHeading('h_wound').ids.map(cfg.procName),
+    ['Wound cleaning and dressing', 'Wound suturing', 'Debridement (removing dead tissue)', 'Secondary closure of wound', 'Skin graft']);
   // renamed in 0.19 (the ids stay), and the plain laparotomy retired: old cases keep a name
   assert.equal(cfg.procName('appendectomy'), 'Appendicectomy');
   assert.equal(cfg.procName('cystectomy'), 'Removal of ovarian cyst');
