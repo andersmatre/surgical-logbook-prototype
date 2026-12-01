@@ -104,7 +104,7 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
 /* A supervisor's student page: one line at the top with a round arrow back, the candidate number and the name under
    it, and "Remove student" on the right (a little smaller than other buttons, so it all fits on a phone). */
 .detail-head { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
-.users-head { justify-content: flex-end; } /* Manage users: only "Add users", on the right (no heading next to it) */
+.users-head { justify-content: flex-start; } /* Manage users: "Add users" and "Standard targets" on the left (no heading next to them; since 0.19.7) */
 .detail-title { flex: 1; min-width: 0; }
 .detail-title h2 { margin: 0; }
 .detail-title .detail-name { margin: 0; }

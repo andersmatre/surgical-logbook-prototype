@@ -239,7 +239,7 @@ function nav() {
 
 function loginScreen() {
   const cand = h('input', {
-    id: 'cand', type: 'text', placeholder: 'e.g. CC1234', maxlength: '24', autocomplete: 'username',
+    id: 'cand', type: 'text', placeholder: 'e.g. 1997-03D', maxlength: '24', autocomplete: 'username',
     autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false',
   });
   const pw = h('input', { id: 'pw', type: 'password', placeholder: 'Password', autocomplete: 'current-password' });

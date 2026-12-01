@@ -524,11 +524,11 @@ function usersView() {
   };
   input.addEventListener('input', drawList);
   drawList();
-  // no heading (the open tab at the top, Manage users, is the page's name); at the top on the right "Standard targets"
-  // (the targets for every student) and "Add users", which opens the page to add users
+  // no heading (the open tab at the top, Manage users, is the page's name); at the top on the left "Add users", which
+  // opens the page to add users, and "Standard targets" (the targets for every candidate)
   const head = h('div', { class: 'detail-head users-head' },
-    h('button', { class: 'btn ghost', type: 'button', onclick: openStandardTargets }, 'Standard targets'),
-    h('button', { class: 'btn ghost', type: 'button', onclick: () => { ad.adding = true; setPageScroll(0); draw(); } }, 'Add users'));
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => { ad.adding = true; setPageScroll(0); draw(); } }, 'Add users'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: openStandardTargets }, 'Standard targets'));
   return h('section', {}, head, input,
     h('div', { class: 'filters one' }, filterButton('Show', show[1], ad.filter !== 'all', openShowFilter)),
     shown, list);
@@ -778,7 +778,7 @@ function addView() {
   let form;
 
   if (role === 'student') {
-    const ids = h('textarea', { id: 'ids', rows: '6', placeholder: 'CC1234 Mohamed Kamara\nCC1235 Fatmata Bangura\nCC1236', value: ad.draft.ids, autocapitalize: 'characters', spellcheck: 'false' });
+    const ids = h('textarea', { id: 'ids', rows: '6', placeholder: '1997-03D Mohamed Kamara\n1997-03E Fatmata Bangura\n1998-09A', value: ad.draft.ids, autocapitalize: 'characters', spellcheck: 'false' });
     ids.addEventListener('input', () => { ad.draft.ids = ids.value; err.textContent = ''; });
     form = h('form', { class: 'setup-form' },
       label('ids', 'Candidate numbers and names', 'One candidate per line: the candidate number, then the name. The name can be left out and added later. Paste a whole list if you have one.'),
@@ -839,7 +839,7 @@ function addView() {
       form));
 }
 
-// "CC1234 Mohamed Kamara" per line. A line with only candidate numbers (each has a digit) is several students.
+// "1997-03D Mohamed Kamara" per line. A line with only candidate numbers (each has a digit) is several candidates.
 export function parseStudents(text) {
   const people = [];
   for (const line of String(text).split(/\r?\n/)) {
