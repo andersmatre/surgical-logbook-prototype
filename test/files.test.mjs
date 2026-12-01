@@ -78,6 +78,18 @@ test('every button has the same corners as Cancel: no pill-shaped buttons', () =
   assert.doesNotMatch(css, /\.choices\.scale \.choice \{[^}]*border-radius/, 'the Apgar buttons keep the corners of the other choices');
 });
 
+test('every row of tabs looks like the tabs at the top: a white bar, square corners, the open tab light blue with a blue line', () => {
+  const css = read('style.css');
+  const bar = /\n\.ctabs \{[^}]*\}/.exec(css)[0];
+  assert.match(bar, /background: var\(--card\)/);
+  assert.doesNotMatch(bar, /border-radius/, 'square corners: round ones cut off the blue line');
+  const on = /\n\.ctab\.on \{[^}]*\}/.exec(css)[0];
+  assert.match(on, /background: var\(--main-light\)/);
+  assert.match(on, /box-shadow: inset 0 -3px 0 var\(--main\)/, 'the blue line, like .tab.on at the top');
+  assert.doesNotMatch(css, /\.main \.ctabs/, 'one design for the tabs on a page and in a pop-up');
+  assert.doesNotMatch(/\n\.ctab \{[^}]*\}/.exec(css)[0], /background-color/, 'the background does not fade: it blinked after a tap, like a double tap');
+});
+
 test('a grey note under a card heading, on the left, not on the right of it', () => {
   const row = /\n\.card-head-row \{[^}]*\}/.exec(read('style.css'))[0];
   assert.match(row, /flex-direction: column/);

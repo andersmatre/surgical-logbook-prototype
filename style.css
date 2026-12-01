@@ -174,6 +174,9 @@ html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the wi
 /* the new case pop-up and the follow-up form (since 0.17.0): the same, so a form looks like the pages too; the answer
    buttons are white with a blue outline (.choice), solid blue when chosen */
 .student-sheet .sheet-head .ctabs.log-parts { margin: 12px 0 0; } /* the tabs close the heading, like in a case */
+/* a heading that ends with tabs (a candidate, a case; since 0.20.20 the tabs are a bar of their own): room under the
+   bar, then a thin line where the heading ends and the rest scrolls */
+.sheet-head:has(.ctabs) { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 /* room under the tabs at the bottom of a heading (a student, a case): .sheet.split > .sheet-body has none at the top */
 .sheet.split > .sheet-head:has(.ctabs) + .sheet-body { padding-top: 16px; }
 .case-tab > :first-child { margin-top: 0; } /* the first card of a case right at that room, not 12 px further down */
@@ -482,22 +485,24 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .fu-note { margin: 12px 0 16px; } /* the follow-up form: the line between the heading and the questions */
 .case-top .e-tags { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 45%; }
 .case-signed { font-size: 15px; margin-top: 2px; }
-/* Tabs everywhere (Details and Follow-up in a case, a student's pop-up, the administrator's pages), like the tabs in
-   Android and Samsung's own apps: they share the whole width equally (a big area to tap, clearly a row of choices),
-   plain words, the open one dark with a blue line under it. When another tab is tapped, the blue line slides over to
-   it (slideLine in ui.js: a .tab-line that moves from the old tab to the new one, while the new one's own line
-   waits, .sliding). */
-.ctabs { position: relative; display: flex; gap: 0; margin-top: 12px; border-bottom: 1px solid var(--line); }
-.tab-line { position: absolute; bottom: -1px; height: 3px; background: var(--main); pointer-events: none; }
-.ctabs.sliding > .ctab.on { border-bottom-color: transparent; }
+/* Tabs everywhere (Details and Follow-up in a case, a candidate's pop-up, the administrator's pages): they share the
+   whole width equally (a big area to tap, clearly a row of choices), plain words. Since 0.20.23 the same as the tabs
+   at the top of the app (.tab): a white bar with square corners and a thin line round it, the open tab light blue
+   with a blue line along its bottom and dark text. (0.20.19 to 0.20.22 tried round corners: they cut off the blue
+   line, and a light blue box inside the bar instead did not look like the tabs at the top.) When another tab is
+   tapped, the blue line slides over to it (slideLine in ui.js: a .tab-line that moves from the old tab to the new one,
+   while the new one's own line waits, .sliding). */
+.ctabs { position: relative; display: flex; margin-top: 12px; background: var(--card); border: 1px solid var(--line); }
+.tab-line { position: absolute; bottom: 0; height: 3px; background: var(--main); pointer-events: none; }
+.ctabs.sliding > .ctab.on { box-shadow: none; }
 /* The case pop-up: the tabs, with a line under them. "Delete this case" is a quiet red link at the bottom of the case
    (.case-del-row, only for a student's unsigned case). */
-.case-tabbar { display: flex; align-items: flex-end; gap: 12px; margin-top: 12px; border-bottom: 1px solid var(--line); }
-.case-tabbar > .ctabs { flex: 1 1 auto; min-width: 0; margin-top: 0; border-bottom: 0; }
+.case-tabbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.case-tabbar > .ctabs { flex: 1 1 auto; min-width: 0; margin-top: 0; }
 .case-del { min-height: 44px; padding: 0 8px; text-decoration: none; font-weight: 400; font-size: 15px; } /* red, but quiet: normal weight and a little smaller */
-.ctab { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 4px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 500; color: var(--muted); transition: color .18s; }
-.ctab.on { font-weight: 600; color: var(--main-dark); border-bottom-color: var(--main); }
-.ctab:not(.on):active { color: var(--main-dark); }
+.ctab { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0 4px; border: 0; border-radius: 0; background: none; font-weight: 500; color: var(--muted); transition: color .18s; } /* no fade of the background: it blinked after a tap, like a double tap (fixed in 0.20.22) */
+.ctab.on { font-weight: 600; color: var(--main-dark); background: var(--main-light); box-shadow: inset 0 -3px 0 var(--main); } /* like .tab.on at the top */
+.ctab:not(.on):active { color: var(--main-dark); background: var(--main-light); }
 .case-del:active { color: var(--danger-press); }
 .case-tab[hidden], .sheet-foot > .btn[hidden] { display: none; }
 /* The answers: a grey card per part, like the parts of the form when logging. A card has a heading only when the
@@ -644,6 +649,7 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
   .link.danger:hover { background: var(--danger-bg); }
   /* the tabs and "Delete this case" on their line: no box, only a darker colour, all three alike */
   .ctab:not(.on):hover { color: var(--main-dark); }
+  .ctab:not(.on):hover { background: var(--bg); }
   .link.danger.case-del:hover { background: none; color: var(--danger-hover); }
   .link.fu-hist-btn:hover { background: none; color: var(--main-dark); } /* "View history": the same, only the colour changes */
   .row-btn:hover { border-color: var(--main); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
