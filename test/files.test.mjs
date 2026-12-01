@@ -82,7 +82,7 @@ test('every row of tabs looks like the tabs at the top: a white bar, square corn
   const css = read('style.css');
   const bar = /\n\.ctabs \{[^}]*\}/.exec(css)[0];
   assert.match(bar, /background: var\(--card\)/);
-  assert.doesNotMatch(bar, /border-radius/, 'square corners: round ones cut off the blue line');
+  assert.match(bar, /border-radius: var\(--radius\) var\(--radius\) 0 0/, 'round at the top only: round bottom corners cut off the blue line (since 0.20.28)');
   const on = /\n\.ctab\.on \{[^}]*\}/.exec(css)[0];
   assert.match(on, /background: var\(--main-light\)/);
   assert.match(on, /box-shadow: inset 0 -3px 0 var\(--main\)/, 'the blue line, like .tab.on at the top');

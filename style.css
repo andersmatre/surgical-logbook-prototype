@@ -186,6 +186,7 @@ html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the wi
 /* To sign: "3 cases waiting" with Select all, right above the cases */
 .shown.select-row { margin-top: 0; }
 .select-row + .list { margin-top: 10px; }
+.select-row + .day-head { margin-top: 12px; } /* To sign: the first week's heading under "N waiting" and Select all (since 0.20.30) */
 /* A pop-up fades in as one piece: the dark layer, the pop-up and its fades together (.layer: a question on top).
    When only the pop-up faded, the dark layer came at once and the scroll sign a moment later: on an iPad it looked like
    two steps. Only a fade: on iPhone, a pop-up that grows (scale) puts Cancel, Save and the fade a few pixels off
@@ -492,7 +493,8 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
    line, and a light blue box inside the bar instead did not look like the tabs at the top.) When another tab is
    tapped, the blue line slides over to it (slideLine in ui.js: a .tab-line that moves from the old tab to the new one,
    while the new one's own line waits, .sliding). */
-.ctabs { position: relative; display: flex; margin-top: 12px; background: var(--card); border: 1px solid var(--line); }
+/* since 0.20.28 the top corners round like a card's; the bottom ones stay square, so the blue line is never cut off */
+.ctabs { position: relative; display: flex; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
 .tab-line { position: absolute; bottom: 0; height: 3px; background: var(--main); pointer-events: none; }
 .ctabs.sliding > .ctab.on { box-shadow: none; }
 /* The case pop-up: the tabs, with a line under them. "Delete this case" is a quiet red link at the bottom of the case
@@ -580,6 +582,10 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 }
 .srow:active, .list .srow:active { background: var(--main-light); border-color: var(--main); }
 .srow-main { display: flex; flex-direction: column; min-width: 0; }
+/* Manage users (userRow in administrator.js, since 0.20.29): the tag, then a cog in the main colour on the right, as
+   thin as the "+" and ">" on New case */
+.srow-end { flex: none; display: flex; align-items: center; gap: 10px; }
+.srow-cog { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--main); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* Manage students: "Your students" right at the top of the page */
 /* Add students: a row like on My students (.srow), with Add on the right */
 .addrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding: 12px 12px 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -717,13 +723,6 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .toggle-row[aria-checked=true] .toggle::after { transform: translateX(24px); }
 .toggle-row:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .toggle, .toggle::after { transition: none; } }
-/* An administrator's Overview, Procedures and Hospitals: the number of cases on the right, in the middle of the tile's
-   height; the name and the grey line on the left. */
-.ptile.mid { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
-.ptile.mid .prow-top { display: contents; }
-.ptile.mid .prow-top > strong { grid-column: 1; grid-row: 1; }
-.ptile.mid .pcount { grid-column: 2; grid-row: 1 / span 2; }
-.ptile.mid .proc-count { grid-column: 1; grid-row: 2; }
 /* Download data: a row per file like a supervisor's To sign, the tick box on the left; the whole row ticks it. */
 .entry.dl-row { padding: 0; }
 .dl-pick { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px; cursor: pointer; }

@@ -552,7 +552,10 @@ export function caseRow(e, { box = null, tags = [], who = null } = {}) {
 
 // A white tile for one procedure (or hospital): the name and a number on top, a bar when there is a target
 // (bar: { done, of }), and a grey line under it. The student's Progress, an administrator's Overview.
-// cls: "mid" puts the number on the right in the middle of the tile's height (an administrator's Overview).
+// The grey line of a tile with "N cases" at its right end, small and grey like the rest (.ptile-sub): Progress, and an
+// administrator's procedures and hospitals (since 0.20.27; before that blue on the right, in the middle of the tile).
+export const lineWithTotal = (text, total) => h('span', { class: 'ptile-sub' }, h('span', {}, text), h('span', { class: 'ptile-total' }, total));
+
 export function procTile(name, count, sub, bar = null, cls = '') {
   return h('div', { class: cls ? `ptile ${cls}` : 'ptile' },
     h('div', { class: 'prow-top' }, h('strong', {}, name), h('span', { class: 'pcount' }, count)),
@@ -614,7 +617,7 @@ function barChart(months, vals) {
   const top = ticks[ticks.length - 1];
   return chartFrame({
     months, ticks,
-    label: (i) => `${monthName(months[i])}: ${cases(vals[i].total)}, ${vals[i].performed} performed`,
+    label: (i) => `${monthName(months[i])}: ${cases(vals[i].total)}, ${splitPerformed(vals[i])}`,
     tipAt: (i) => vals[i].total,
     // the light part (observed or assisted) on top of the dark part (performed), a 2 px gap between them
     content: (i) => (vals[i].total ? h('span', { class: 'chart-bar', style: `height:${(vals[i].total / top) * 100}%` },
@@ -672,7 +675,10 @@ export function progressChart(entries, targets, { title = 'Towards your targets'
 // What a graph counts, chosen with the filter buttons above it, kept per graph (key) while the app is open, so a new
 // sync does not reset it: the period ('last12' or a year), the procedures and the role (core.caseFilter).
 const graphChoice = new Map();
-const ROLE_CHOICES = [['all', 'All roles'], ['performed', 'Performed'], ['assisting', 'Assisted'], ['observing', 'Observed']];
+// The roles to choose on a graph: supervised and independent apart (since 0.20.26; "Performed" for both before).
+const ROLE_CHOICES = [['all', 'All roles'], ['independent', 'Independent'], ['supervised', 'Supervised'], ['assisting', 'Assisted'], ['observing', 'Observed']];
+// "4 supervised, 5 independent": what used to be "9 performed", in the roles' own words (since 0.20.26).
+const splitPerformed = (v) => `${v.supervised || 0} supervised, ${v.independent || 0} independent`;
 const procChoiceName = (p) => ({ all: 'All procedures', surgery: 'Surgeries', delivery: 'Deliveries' }[p] || (findHeading(p) ? findHeading(p).name : procName(p)));
 
 // rows: cases (entries) or rows of the administrator's table ({ procedure, role, month, n }; core.byMonth takes both).
@@ -693,7 +699,7 @@ export function overTime({ key, rows, targets = null, before = [] }) {
     const months = core.chartMonths(period);
     const shown = rows.filter(core.caseFilter(c.procs, c.role));
     const counts = core.byMonth(shown);
-    const vals = months.map((m) => counts[m] || { total: 0, performed: 0 });
+    const vals = months.map((m) => counts[m] || { total: 0, performed: 0, supervised: 0, independent: 0 });
     const casesIn = (list) => list.reduce((n, e) => n + (Number.isInteger(e.n) ? e.n : 1), 0);
     const inPeriod = (p) => core.chartMonths(p).reduce((n, m) => n + ((counts[m] && counts[m].total) || 0), 0);
 
@@ -722,7 +728,7 @@ export function overTime({ key, rows, targets = null, before = [] }) {
     if (!rows.length) { wrap.replaceChildren(setup(before.filter(Boolean)), h('p', { class: 'muted' }, 'Nothing has been logged yet.')); return; }
 
     // the line of the targets: one candidate's, and only when every procedure is counted (a target is about all of them)
-    const shares = targets && c.procs === 'all' && (c.role === 'all' || c.role === 'performed') ? core.targetShare(rows, targets, months) : null;
+    const shares = targets && c.procs === 'all' && c.role === 'all' ? core.targetShare(rows, targets, months) : null;
     // the plain line under the bars: the last 3 months, or the whole year
     const span = period === 'last12' ? vals.slice(-3) : vals;
     const sum = (k) => span.reduce((n, v) => n + v[k], 0);
@@ -731,9 +737,9 @@ export function overTime({ key, rows, targets = null, before = [] }) {
     wrap.replaceChildren(...[
       setup(choices),
       headedCard('Cases per month',
-        h('div', { class: 'chart-legend' }, h('span', {}, h('i', { class: 'key key-done' }), 'Performed'), h('span', {}, h('i', { class: 'key key-other' }), 'Observed or assisted')),
+        h('div', { class: 'chart-legend' }, h('span', {}, h('i', { class: 'key key-done' }), 'Independent or supervised'), /* "Performed" until 0.20.25 */ h('span', {}, h('i', { class: 'key key-other' }), 'Observed or assisted')),
         barChart(months, vals),
-        h('p', { class: 'chart-sum' }, `${period === 'last12' ? 'Last 3 months' : period}: ${cases(sum('total'))}, ${sum('performed')} performed`)),
+        h('p', { class: 'chart-sum' }, `${period === 'last12' ? 'Last 3 months' : period}: ${cases(sum('total'))}, ${splitPerformed({ supervised: sum('supervised'), independent: sum('independent') })}`)),
       shares ? headedCard({ title: 'Towards the targets', note: 'Each procedure counts up to its target' },
         lineChart(months, shares),
         h('p', { class: 'chart-sum' }, lastShare === undefined ? 'Not started yet.' : `${pct(lastShare)} of the targets reached${period === 'last12' ? '' : ` by the end of ${period}`}.`)) : null,
@@ -821,7 +827,7 @@ export function procedureProgress(entries, events, { note, none, standard = {}, 
     // two lines; the rule is now beside the heading of the graph)
     // under the bar: the roles on the left, how many cases in all on the right (since 0.20.24)
     return procTile(procName(id), `${p.performed} / ${targets[id]}`,
-      h('span', { class: 'ptile-sub' }, h('span', {}, everyRole(p), stdNote(id)), h('span', { class: 'ptile-total' }, cases(p.total || 0))),
+      lineWithTotal([everyRole(p), stdNote(id)], cases(p.total || 0)),
       { done: p.performed, of: targets[id] });
   };
   return [
@@ -832,7 +838,7 @@ export function procedureProgress(entries, events, { note, none, standard = {}, 
       ? headedCard('Procedures without a target',
         // like a procedure with a target, without the bar: the roles and, on the right of the same line, "3 cases" (since 0.20.25)
         h('div', { class: 'prows group' }, others.map(([id, p]) => procTile(procName(id), '',
-          h('span', { class: 'ptile-sub' }, h('span', {}, everyRole(p), stdNote(id)), h('span', { class: 'ptile-total' }, cases(p.total)))))))
+          lineWithTotal([everyRole(p), stdNote(id)], cases(p.total))))))
       : null,
   ];
 }

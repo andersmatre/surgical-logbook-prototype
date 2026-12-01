@@ -212,6 +212,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.equal($$('.entry .tag.ok').length, 0, 'the signed ones are under Signed');
   await click(byText('.ctab', 'Signed'), 50);
   assert.equal($$('.entry .tag.ok').length, 2);
+  assert.ok($$('#panel .day-head').length >= 1, 'the signed cases under a heading per week, like History (since 0.20.30)');
   assert.match($('.entry .tag.ok').textContent, /Signed · Dr Anna Kamara/);
   assert.equal($('.signlist'), null);
   await click(byText('.ctab', 'To sign'), 50);
@@ -233,6 +234,9 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   document.dispatchEvent(new window.Event('visibilitychange'));
   await wait(500);
   assert.deepEqual($$('.signlist input[type=checkbox]').map((b) => b.checked).sort(), [false, true], 'the new entry shows up by itself, unticked; the ticked one stays ticked');
+  // To sign: a heading per week the cases were done, like History (since 0.20.30): 20 Oct and 10 Oct are two weeks
+  assert.equal($$('#panel .day-head').length, 2, 'a heading per week');
+  assert.equal($$('#panel .signlist').length, 2, 'a card of rows per week');
   assert.equal(byText('.btn', 'Sign 1 case').textContent, 'Sign 1 case');
   // logged 11 days after it was done: worth a second look (a case logged the next day is normal: no tag)
   assert.deepEqual($$('.signlist .tag.warn').map((t) => t.textContent), ['Logged 11 days later']);

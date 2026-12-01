@@ -593,7 +593,8 @@ function openEntrySheet(proc, { over = false } = {}) {
     const p = core.progress(state.entries)[proc.id] || { performed: 0, total: 0 };
     const target = core.targets(state.events, state.meta.standard_targets)[proc.id];
     toast(`Saved · ${roleDone(role.id, proc.id)}`, { // worded as in History
-      sub: target ? `${proc.name}: ${p.performed} of ${target} performed` : `${proc.name}: ${cases(p.total)}`,
+      // towards the target: the supervised and independent cases, as on Progress (not "performed", since 0.20.26)
+      sub: target ? `${proc.name}: ${p.performed} of ${target} (supervised or independent)` : `${proc.name}: ${cases(p.total)}`,
       action: {
         label: 'Undo',
         fn: async () => {

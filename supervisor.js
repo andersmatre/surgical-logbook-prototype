@@ -286,6 +286,12 @@ function detailView() {
     return caseRow(e, { box, who, tags: late >= core.LATE_DAYS ? h('span', { class: 'tag warn' }, `Logged ${late} days later`) : null });
   });
   updateBtn();
+  const rowOf = new Map(unsigned.map((e, i) => [e.id, rows[i]]));
+  // A small grey heading per week the cases were done ("This week", "Last week", "2 – 8 Nov"), like the candidate's
+  // History and an administrator's Cases (since 0.20.30); a white card of rows under each.
+  const byWeek = (list, row, cls) => core.byWeek(list).map((w) => [
+    h('h3', { class: 'day-head' }, core.fmtWeek(w.week)),
+    h('ul', { class: cls }, w.entries.map(row))]);
 
   const none = h('p', { class: 'muted' }, 'This candidate has not logged anything yet.');
   let action = null;
@@ -296,11 +302,11 @@ function detailView() {
       action = signBtn;
       return [
         unsigned.length > 1 ? h('div', { class: 'shown select-row' }, h('span', {}, `${cases(unsigned.length)} waiting`), allBtn) : null,
-        h('ul', { class: 'list signlist' }, rows),
+        byWeek(unsigned, (e) => rowOf.get(e.id), 'list signlist'),
       ];
     },
     signed: () => (signed.length
-      ? h('ul', { class: 'list' }, signed.map((e) => caseRow(e, { who, tags: h('span', { class: 'tag ok' }, `Signed · ${e.sign.supervisor_name || e.sign.supervisor}`) })))
+      ? byWeek(signed, (e) => caseRow(e, { who, tags: h('span', { class: 'tag ok' }, `Signed · ${e.sign.supervisor_name || e.sign.supervisor}`) }), 'list')
       : d.entries.length ? h('p', { class: 'muted' }, 'Nothing signed yet.') : none),
     progress: () => progressPage(d),
   };

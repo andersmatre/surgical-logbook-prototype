@@ -9,7 +9,7 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, timeAgo, fmtDateTime, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, openSheet, closeSheet, confirmSheet, saveBlob, fact, privacyFact, advancedCard,
-  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime, batchCards, candidateTags, progressChart,
+  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime, batchCards, candidateTags, progressChart, lineWithTotal,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -176,7 +176,8 @@ function overviewView() {
       ? searchable({
         key: 'procQuery', placeholder: 'Search procedure', items: s.procedures,
         matches: (p, q) => procName(p.procedure).toLowerCase().includes(lower(q)),
-        item: (p) => procTile(procName(p.procedure), cases(p.total), `Observed ${p.observing} · Assisted ${p.assisting} · Performed ${p.performed} · ${people(p.students)}`, null, 'mid'),
+        // "N cases" small and grey at the end of the line, like on Progress (lineWithTotal in ui.js, since 0.20.27)
+        item: (p) => procTile(procName(p.procedure), '', lineWithTotal(`Observed ${p.observing} · Assisted ${p.assisting} · Supervised ${p.supervised} · Independent ${p.independent} · ${people(p.students)}`, cases(p.total))),
         // like the two lists of a new case; a caesarean is under both here
         sections: [['Surgeries', (p) => isSurgery(p.procedure)], ['Deliveries', (p) => isDelivery(p.procedure)]],
         noMatch: 'No procedure matches.',
@@ -186,7 +187,7 @@ function overviewView() {
       ? searchable({
         key: 'hospQuery', placeholder: 'Search hospital', items: s.hospitals,
         matches: (x, q) => x.hospital.toLowerCase().includes(lower(q)),
-        item: (x) => procTile(x.hospital, cases(x.entries), `Performed ${x.performed} · ${people(x.students)}`, null, 'mid'),
+        item: (x) => procTile(x.hospital, '', lineWithTotal(`Supervised ${x.supervised || 0} · Independent ${x.independent || 0} · ${people(x.students)}`, cases(x.entries))),
         // one card with the country as its heading: every hospital in the list is in Sierra Leone (config.js HOSPITALS)
         sections: [['Sierra Leone', () => true]],
         noMatch: 'No hospital matches.',
@@ -326,7 +327,7 @@ async function downloadFile(label, fetcher, filename) {
 // The spreadsheets an administrator can download (Download data): [kind, name on the screen, what is in it].
 // Anonymous is chosen at every login, so names are only in a file when someone chose them on purpose.
 const FILES = [
-  ['progress', 'Progress per candidate', 'Each candidate\'s targets (the standard, or set by a supervisor), and how many they have performed.'],
+  ['progress', 'Progress per candidate', 'Each candidate\'s targets (the standard, or set by a supervisor), and how many they have done supervised or independent.'],
   ['procedures', 'Procedures per candidate', 'How many of each procedure, in each role, signed, and with a follow-up.'],
   ['hospitals', 'Procedures per hospital', 'The same, per hospital. Never has names in it.'],
   ['entries', 'Every case', 'A row per case, with every answer and the follow-up.'],
@@ -620,13 +621,33 @@ async function openStandardTargets() {
 
 function userRow(u) {
   const meta = [ROLE_NAME[u.role], `last login ${u.last_login_at ? timeAgo(u.last_login_at) : 'never'}`, u.role === 'student' ? cases(u.entries) : null].filter(Boolean).join(' · ');
-  // laid out like the rows on Overview and a supervisor's My candidates: the name, the id under it, then a grey line
+  // laid out like the rows on Overview and a supervisor's My candidates: the name, the id under it, then a grey line;
+  // on the right the tag, then a cog in the main colour (since 0.20.29), like the "+" and ">" on New case: the row
+  // opens the account's settings
   return h('li', {},
     h('button', { class: 'srow', onclick: () => openUser(u.id) },
       h('span', { class: 'srow-main' },
         accountLines(u.id, u.name),
         h('span', { class: 'muted small' }, meta)),
-      u.disabled ? h('span', { class: 'tag' }, 'Disabled') : (!u.password_set ? h('span', { class: 'tag' }, 'First login waiting') : null)));
+      h('span', { class: 'srow-end' },
+        u.disabled ? h('span', { class: 'tag' }, 'Disabled') : (!u.password_set ? h('span', { class: 'tag' }, 'First login waiting') : null),
+        cogIcon())));
+}
+
+// A cog drawn in SVG (no icon file), in the main colour like the "+" and ">" on New case. The shape is Feather's
+// "settings" icon (MIT licence, feathericons.com).
+function cogIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'srow-cog');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const circle = document.createElementNS(ns, 'circle');
+  circle.setAttribute('cx', '12'); circle.setAttribute('cy', '12'); circle.setAttribute('r', '3');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z');
+  svg.append(circle, path);
+  return svg;
 }
 
 // Do something to an account, say so, and show the account again with fresh data.

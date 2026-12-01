@@ -305,15 +305,16 @@ export function caseFilter(procs = 'all', role = 'all') {
   return (e) => procOk(e.procedure) && roleOk(e.role);
 }
 
-// Cases per month: { 'YYYY-MM': { total, performed } }, only the months that have a case.
+// Cases per month: { 'YYYY-MM': { total, performed, supervised, independent } }, only the months that have a case.
+// performed = supervised + independent (the dark part of a bar); the two apart for the words (since 0.20.26).
 export function byMonth(rows) {
   const out = {};
   for (const e of rows) {
     const m = monthOf(e);
     if (!/^\d{4}-\d{2}$/.test(m)) continue;
-    const c = out[m] || (out[m] = { total: 0, performed: 0 });
+    const c = out[m] || (out[m] = { total: 0, performed: 0, supervised: 0, independent: 0 });
     c.total += countOf(e);
-    if (performedRole(e.role)) c.performed += countOf(e);
+    if (performedRole(e.role)) { c.performed += countOf(e); c[e.role] += countOf(e); }
   }
   return out;
 }
