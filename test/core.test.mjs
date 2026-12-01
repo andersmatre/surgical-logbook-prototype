@@ -241,6 +241,12 @@ test('over time: cases per month, the months a chart shows, the periods to choos
   assert.equal(core.quietSince('2026-02-28', '2026-08-31'), false);
   assert.equal(core.quietSince('2026-02-27', '2026-08-31'), true);
   assert.equal(core.quietSince(null, '2026-12-01'), false, 'never logged: no tag (the row says "No cases yet")');
+  // the number in "No new cases in the last N months": whole months
+  assert.equal(core.monthsSince('2026-04-15', '2026-12-01'), 7);
+  assert.equal(core.monthsSince('2026-04-15', '2026-12-14'), 7);
+  assert.equal(core.monthsSince('2026-04-15', '2026-12-15'), 8);
+  assert.equal(core.monthsSince('2025-11-20', '2026-12-01'), 12, 'across a new year');
+  assert.equal(core.monthsSince('2026-01-31', '2026-02-28'), 1, 'the last day of a shorter month');
   // the same as cases, for the candidate's own graph: 2 of 4 target cases, then 3, and it never goes down
   const count = core.targetCount([...list, e('2026-02-01', 'supervised'), e('2026-02-02', 'supervised')], { cs: 2, appendectomy: 2 }, core.chartMonths('2026'), '2026-04-10');
   assert.equal(count.goal, 4);

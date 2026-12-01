@@ -232,6 +232,15 @@ export function quietSince(lastLogged, today = localDateISO(), months = QUIET_MO
   return lastLogged < limit;
 }
 
+// Whole months from one day to another ('YYYY-MM-DD'): 15 Apr to 14 Dec is 7, to 15 Dec 8; the last day of a month
+// counts as a whole month from a later day (31 Jan to 28 Feb is 1). The number in "No new cases in the last 7 months".
+export function monthsSince(from, today = localDateISO()) {
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  const endOfMonth = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+  return (ty - fy) * 12 + (tm - fm) - (td < fd && td !== endOfMonth ? 1 : 0);
+}
+
 export const daysBetween = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
 
 // Answers as one line of text, in the order of the fields: 'Anaesthesia: Spinal · Operation time: 45 minutes'.

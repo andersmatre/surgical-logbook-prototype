@@ -762,13 +762,15 @@ export function headedCard(title, ...body) {
 }
 
 // The tags on the right of a candidate's row (a supervisor's My candidates, an administrator's Overview; since
-// 0.20.14), from left to right: "No case in 6 months" (when the last case was logged longer ago than that), how much
+// 0.20.14), from left to right: "No new cases in the last 7 months" (when the last case was logged more than 6 months
+// ago, with how many whole months), how much
 // of the targets is reached ("62% of targets", light blue, when there are targets) and, for a supervisor (signing: true), "3 to sign" or
 // "All signed" (an administrator does not sign: no such tag since 0.20.15). disabled: only "Disabled".
 export function candidateTags({ share = null, lastLogged = null, toSign = 0, entries = 0, disabled = false, signing = true }) {
   const tags = disabled ? [h('span', { class: 'tag' }, 'Disabled')] : [
     // first, so it is the leftmost (since 0.20.16)
-    core.quietSince(lastLogged) ? h('span', { class: 'tag warn' }, `No case in ${core.QUIET_MONTHS} months`) : null,
+    // how many whole months since the last case was logged (since 0.20.18; before that "No case in 6 months")
+    core.quietSince(lastLogged) ? h('span', { class: 'tag warn' }, `No new cases in the last ${core.monthsSince(lastLogged)} months`) : null,
     share === null || share === undefined ? null : h('span', { class: 'tag goal' }, `${pct(share)} of targets`),
     !signing ? null : toSign > 0 ? h('span', { class: 'tag warn' }, `${toSign} to sign`) : entries ? h('span', { class: 'tag ok' }, 'All signed') : null,
   ].filter(Boolean);

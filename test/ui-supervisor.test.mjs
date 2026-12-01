@@ -314,7 +314,7 @@ test('a supervisor logs in, adds candidates, signs selected entries, removes a c
   assert.equal($$('.main .srow').length, 2);
   // the tags on a candidate's row (since 0.20.14): no targets now, nothing logged long ago, so only what waits
   assert.equal($('.main .srow .tag.goal'), null, 'no targets: no share of them');
-  assert.doesNotMatch($('.main').textContent, /No case in 6 months/);
+  assert.doesNotMatch($('.main').textContent, /No new cases/);
   await click(byText('.srow', 'CC1001'), 500);
   assert.equal($('#panel .ctab.on').textContent, 'To sign');
   assert.equal(byText('#panel button', 'Remove'), undefined, 'no Remove in the pop-up: that is under Manage candidates');
