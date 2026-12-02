@@ -4,7 +4,9 @@
   --main: #1F5FAD; --main-dark: #123E73; --main-light: #E7EFF9;
   --main-hover: #1A5296; --main-press: #D0E0F4;
   --main-soft: #B4CDEC; --main-mid: #2F6DB8;
-  --chart-light: #86ADDE; /* the charts: observed or assisted, next to --main for performed (checked: one hue, light to dark, 2.3:1 on white) */
+  /* the graphs: a colour per role, one hue from light to dark (since 0.20.33; checked with the dataviz validator, --ordinal:
+     monotone, visible steps, the lightest 2.3:1 on white). Supervised is --main, observed the old --chart-light. */
+  --role-independent: #0F3A6E; --role-supervised: #1F5FAD; --role-assisting: #4F83CC; --role-observing: #86ADDE;
   --bg: #F6F5F1; --card: #fff; --ink: #1d1d1b; --muted: #5f5e5a; --line: #d3d1c7;
   --name: #2e2e2b; /* the names in lists (procedures, cases, students): a soft near-black, so they stand out without shouting */
   --warn-bg: #FAEEDA; --warn-ink: #633806; --ok-bg: #EAF3DE; --ok-ink: #27500A;
@@ -66,16 +68,18 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
    one. The softer colour (--name) does the rest, on every device. */
 .proc-name, .e-text > strong, .prow-top > strong { font-weight: 475; font-size: 18px; line-height: 1.3; color: var(--name); }
 .proc-count, .e-sub { color: var(--muted); font-size: 15px; }
-/* The plain "+" on the right of each row, in the main colour, drawn with two bars so it needs no icon file. */
+/* The plain "+" on the right of each row, drawn with two bars so it needs no icon file. Since 0.20.33 small, thin and
+   grey like the arrow on a case in History (.entry.tap) and every other row that opens; before, larger and blue. */
 .proc-add { flex: none; position: relative; width: 40px; height: 40px; }
-.proc-add::before, .proc-add::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--main); border-radius: 2px; transform: translate(-50%, -50%); }
-.proc-add::before { width: 20px; height: 2.5px; } /* as thin as the arrow of a heading (.proc-open), which looks thinner at 3px because it is turned */
-.proc-add::after { width: 2.5px; height: 20px; }
+.proc-add::before, .proc-add::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--muted); border-radius: 1px; transform: translate(-50%, -50%); }
+.proc-add::before { width: 14px; height: 2px; }
+.proc-add::after { width: 2px; height: 14px; }
 /* A heading (Hernia, Laparotomy, Amputation) opens its kinds: an arrow on the right instead of the "+". */
 .proc-open { flex: none; position: relative; width: 40px; height: 40px; }
 .proc-side { flex: none; display: flex; align-items: center; } /* a heading: "4 options" in grey, then the arrow */
 .proc-kinds { color: var(--muted); font-size: 15px; white-space: nowrap; }
-.proc-open::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; border: solid var(--main); border-width: 0 3px 3px 0; border-radius: 1px; transform: translate(-70%, -50%) rotate(-45deg); }
+/* the same small grey arrow as on a case in History (.entry.tap) since 0.20.33; before, larger and blue */
+.proc-open::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -6px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
 /* A heading's pop-up (openHeading): the card of a part of New case is the whole pop-up: no grey around it, the heading at
    the top and the rows from edge to edge, then the bar with Close. */
 .sheet.split.kinds > .sheet-body, .sheet.split.kinds > .scroll-dock + .sheet-body { padding: 0; }
@@ -107,7 +111,7 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
 .detail-head { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
 .users-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; } /* Manage users: "Add users" and "Standard targets" side by side, each half the page (since 0.20.2) */
 @media (max-width: 380px) { .users-head { grid-template-columns: 1fr; } } /* a very narrow phone: one under the other */
-.users-head > .btn.ghost.page-btn.wide { margin: 0; padding: 12px; white-space: nowrap; } /* the gap between them is the grid's; one line each, so both are as high as "View graphs" (56 px); .wide too, so it beats ".btn.wide + .btn.wide" (a margin on top made "Standard targets" 12 px lower) */
+.users-head > .btn.ghost.page-btn.wide { margin: 0; padding: 12px 30px 12px 12px; white-space: nowrap; } /* room on the right for the arrow (.go, since 0.20.33), only there, so the words fit half a narrow phone */ /* the gap between them is the grid's; one line each, so both are as high as "View graphs" (56 px); .wide too, so it beats ".btn.wide + .btn.wide" (a margin on top made "Standard targets" 12 px lower) */
 .detail-title { flex: 1; min-width: 0; }
 .detail-title h2 { margin: 0; }
 .detail-title .detail-name { margin: 0; }
@@ -148,9 +152,17 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
 .shell > .main > .page { padding: 24px max(16px, calc((100% - 928px) / 2)) calc(40px + env(safe-area-inset-bottom)); }
 @media (pointer: coarse) { .shell > .main > .page { min-height: calc(100% + 1px); } }
 html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the window itself does not bounce either */
-.nav { display: flex; background: var(--card); border-bottom: 1px solid var(--line); }
+/* positioned: the blue line slides inside it (appShell in ui.js). Since 0.20.33 its bottom corners round like a card's,
+   with the thin line down its sides too, so the round corners have an edge. */
+.nav { position: relative; display: flex; background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
 .tab { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 6px 4px; border: 0; background: none; font-weight: 500; color: var(--muted); position: relative; }
-.tab.on { font-weight: 600; color: var(--main-dark); box-shadow: inset 0 -3px 0 var(--main); background: var(--main-light); }
+.tab.on { font-weight: 600; color: var(--main-dark); background: var(--main-light); }
+/* The blue line of the open tab sits right under its word (.tab-word), the same at the top of the app and in every
+   other row of tabs (since 0.20.33; before, it ran along the whole bottom of the tab). Every word has the room for it,
+   so the words stay level whether their tab is open or not. */
+.tab-word { position: relative; display: inline-block; padding-bottom: 8px; }
+.tab-word::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 2px; background: var(--main); visibility: hidden; }
+.on > .tab-word::after { visibility: visible; }
 .badge {
   display: inline-block; margin-left: 6px; min-width: 22px; padding: 0 6px; border-radius: 11px;
   background: var(--warn-bg); color: var(--warn-ink); font-size: 14px; line-height: 22px;
@@ -280,6 +292,8 @@ html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the wi
 .fact-text span { font-size: 15px; color: var(--muted); }
 .fact-text strong { font-weight: 400; }
 .change { flex: none; min-height: 48px; padding: 8px 18px; border-radius: var(--radius); border: var(--outline) solid var(--main); background: var(--card); color: var(--main-dark); font-weight: 500; }
+/* a choice on Graphs that is not what the page starts with: its Change filled blue, like a main button (since 0.20.33) */
+.change.changed { background: var(--main); border-color: var(--main); color: #fff; }
 /* Choices (the role, details, follow-up): white buttons, two per row (three short ones in one row: .three), all the
    same size. The chosen one is filled with the main colour, so what is chosen is the only colour in the form.
    The role buttons (.wide) have a hint under the label. */
@@ -349,7 +363,9 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
    Download data): white with a thin line on top, as wide as the bar at the top (.top-bar: at most 960 px, in the
    middle); the page scrolls above it. Inside, 16 px on each side, like the header, so on a wide screen the buttons line
    up with the page under the header. */
-.bottom-bar { flex: none; width: 100%; max-width: 960px; margin: 0 auto; background: var(--card); border-top: 1px solid var(--line); }
+/* round top corners like a card's, with the thin line down its sides too, like the tabs at the top have at the bottom (since
+   0.20.33). The buttons sit 16 px in from every edge, more than the corners' 14 px, so a corner never cuts into them. */
+.bottom-bar { flex: none; width: 100%; max-width: 960px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .bottom-bar-in { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .sign-bar { display: flex; gap: 10px; }
 .shell:has(> .bottom-bar) > .main > .page { padding-bottom: 16px; } /* the card of cases: as far from the bar as from the page's sides */
@@ -494,22 +510,23 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .case-signed { font-size: 15px; margin-top: 2px; }
 /* Tabs everywhere (Details and Follow-up in a case, a candidate's pop-up, the administrator's pages): they share the
    whole width equally (a big area to tap, clearly a row of choices), plain words. Since 0.20.23 the same as the tabs
-   at the top of the app (.tab): a white bar with square corners and a thin line round it, the open tab light blue
-   with a blue line along its bottom and dark text. (0.20.19 to 0.20.22 tried round corners: they cut off the blue
+   at the top of the app (.tab): a white bar with a thin line round it, the open tab light blue with dark text and
+   a blue line under its word. (0.20.19 to 0.20.22 tried round corners: they cut off the blue
    line, and a light blue box inside the bar instead did not look like the tabs at the top.) When another tab is
    tapped, the blue line slides over to it (slideLine in ui.js: a .tab-line that moves from the old tab to the new one,
    while the new one's own line waits, .sliding). */
-/* since 0.20.28 the top corners round like a card's; the bottom ones stay square, so the blue line is never cut off */
-.ctabs { position: relative; display: flex; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
-.tab-line { position: absolute; bottom: 0; height: 3px; background: var(--main); pointer-events: none; }
-.ctabs.sliding > .ctab.on { box-shadow: none; }
+/* since 0.20.33 round at all four corners like a card (0.20.28 to 0.20.32 only at the top): the blue line is under the
+   word now, away from the edge, so the corners no longer cut it off */
+.ctabs { position: relative; display: flex; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.tab-line { position: absolute; height: 3px; border-radius: 2px; background: var(--main); pointer-events: none; }
+.sliding > .on > .tab-word::after { visibility: hidden; } /* a row of tabs or the tabs at the top, while the line slides */
 /* The case pop-up: the tabs, with a line under them. "Delete this case" is a quiet red link at the bottom of the case
    (.case-del-row, only for a student's unsigned case). */
 .case-tabbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .case-tabbar > .ctabs { flex: 1 1 auto; min-width: 0; margin-top: 0; }
 .case-del { min-height: 44px; padding: 0 8px; text-decoration: none; font-weight: 400; font-size: 15px; } /* red, but quiet: normal weight and a little smaller */
 .ctab { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0 4px; border: 0; border-radius: 0; background: none; font-weight: 500; color: var(--muted); transition: color .18s; } /* no fade of the background: it blinked after a tap, like a double tap (fixed in 0.20.22) */
-.ctab.on { font-weight: 600; color: var(--main-dark); background: var(--main-light); box-shadow: inset 0 -3px 0 var(--main); } /* like .tab.on at the top */
+.ctab.on { font-weight: 600; color: var(--main-dark); background: var(--main-light); } /* like .tab.on at the top, the blue line under the word (.tab-word) */
 .ctab:not(.on):active { color: var(--main-dark); background: var(--main-light); }
 .case-del:active { color: var(--danger-press); }
 .case-tab[hidden], .sheet-foot > .btn[hidden] { display: none; }
@@ -541,7 +558,6 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
    left and how many cases in all on the right; on a narrow screen the number goes under the roles, on the right. */
 .ptile-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
 .ptile-total { flex: none; margin-left: auto; white-space: nowrap; } /* small and grey, like the line it is on; a procedure without a target has it the same way (since 0.20.25) */
-.tag.goal { background: var(--main-light); color: var(--main-dark); } /* "62% of targets" on a candidate's row (since 0.20.14) */
 /* The tags on the right of a candidate's row (candidateTags in ui.js): stacked to the right, wrapping when narrow */
 .s-tags { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 50%; }
 .s-tags .tag { white-space: nowrap; }
@@ -588,10 +604,21 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 }
 .srow:active, .list .srow:active { background: var(--main-light); border-color: var(--main); }
 .srow-main { display: flex; flex-direction: column; min-width: 0; }
+/* A candidate on an administrator's Overview (studentRow, since 0.20.33): the tags on the right as on every row, then a
+   small arrow at the edge that says it opens, like a case in History (.entry.tap) */
+.srow.go { position: relative; padding-right: 40px; }
+.srow.go::after {
+  content: ''; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+  border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg);
+}
 /* Manage users (userRow in administrator.js, since 0.20.29): the tag, then a cog in the main colour on the right, as
    thin as the "+" and ">" on New case */
 .srow-end { flex: none; display: flex; align-items: center; gap: 10px; }
-.srow-cog { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--main); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* since 0.20.33 thin and grey, like the "+" and ">" on New case and the arrow on a case in History; before, blue */
+.srow-cog { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Account in a candidate's pop-up (administrator): the word, then the cog on its right in the button's own colour */
+.btn.acct-btn { display: inline-flex; align-items: center; gap: 8px; }
+.btn.acct-btn > .srow-cog { width: 20px; height: 20px; stroke: currentColor; }
 /* Manage students: "Your students" right at the top of the page */
 /* Add students: a row like on My students (.srow), with Add on the right */
 .addrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding: 12px 12px 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -674,6 +701,7 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
   .proc:hover, .list .srow:hover { background: var(--bg); } /* a row inside a card: only a light shade, no box of its own */
   .choice.on:hover { background: var(--main-hover); }
   .change:hover { background: var(--main-light); }
+  .change.changed:hover { background: var(--main-dark); }
 }
 
 /* Press */
@@ -691,6 +719,7 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .filter:active { background: var(--main-press); } /* like an outlined button (.btn.ghost) */
 .choice.on:active { background: var(--main-dark); }
 .change:active { background: var(--main-press); transform: scale(.97); }
+.change.changed:active { background: var(--main-dark); }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .chip, .tab, .link, .proc, .srow, .row-btn, .choice, .t-act, .change, .filter, .fold summary::after { transition: none; }
@@ -815,9 +844,22 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
    rounded), the grid lines thin and light with their numbers on the left, the months under it (the first letter only
    on a phone). A tap, the mouse or the keyboard on a month shows it in a small dark box above it. */
 .graph-setup { margin-bottom: 16px; } /* "What to show": a row per choice (Show, which one, Procedures, Role, Period), like the rows under More */
+/* its heading, and on the same line on the right "Reset" once something is changed (overTime in ui.js, since 0.20.33) */
+.graph-setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: -4px 0 8px; }
+.graph-setup-head > .card-head { margin: 0; }
+.graph-setup .facts.plain .fact:first-child { border-top: 1px solid #efede6; } /* the light line between the rows above the first one too, under the heading */
+/* Reset and every Change in the card one width (as wide as "Change" needs), so they line up on the right */
+.graph-setup .change { min-width: 104px; }
+.graph-setup-head > .reset { min-height: 44px; padding: 6px 16px; }
 .row-btn.opt[hidden] { display: none; } /* a choice the search left out */
 .opt-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; } /* a choice, with a grey line under it (a candidate's number) */
-.btn.ghost.page-btn { margin: 0 0 16px; background: var(--card); font-weight: 500; } /* a page's own wide white button: "View graphs" on the Overview, "Add users" and "Standard targets" on Manage users; white like "Not in the list?" */
+.btn.ghost.page-btn { margin: 0 0 16px; background: var(--card); font-weight: 500; }
+/* "View graphs": the same small arrow at its right edge as on a row that opens (.srow.go), in the button's own colour (since 0.20.33) */
+.btn.page-btn.go { position: relative; padding-left: 40px; padding-right: 40px; }
+.btn.page-btn.go::after {
+  content: ''; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+  border-right: 2px solid currentColor; border-top: 2px solid currentColor; transform: rotate(45deg);
+} /* a page's own wide white button: "View graphs" on the Overview, "Add users" and "Standard targets" on Manage users; white like "Not in the list?" */
 .chart { padding: 14px 16px 6px 12px; }
 .chart-plot { position: relative; height: 170px; margin: 8px 0 0 36px; border-bottom: 1px solid var(--line); }
 .chart-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #efede6; }
@@ -828,8 +870,10 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .chart-col:hover .chart-bar, .chart-col:focus-visible .chart-bar { filter: brightness(1.12); }
 .chart-bar { width: min(24px, 62%); display: flex; flex-direction: column; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
 .chart-bar .seg { flex: 1 1 0; min-height: 1px; }
-.seg-done, .key-done { background: var(--main); }
-.seg-other, .key-other { background: var(--chart-light); }
+.seg-independent, .key-independent { background: var(--role-independent); }
+.seg-supervised, .key-supervised { background: var(--role-supervised); }
+.seg-assisting, .key-assisting { background: var(--role-assisting); }
+.seg-observing, .key-observing { background: var(--role-observing); }
 .chart-x { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-left: 36px; padding-top: 4px; font-size: 13px; line-height: 1.3; color: var(--muted); text-align: center; }
 .chart-x .mo-short { display: none; }
 .chart-yr { display: block; font-size: 12px; }

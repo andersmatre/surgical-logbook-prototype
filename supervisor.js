@@ -10,7 +10,8 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, daysAgo, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, closeSheet, confirmSheet, caseRow, fact, privacyFact, advancedCard,
-  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard, batchCards, progressChart, candidateTags,
+  procedureProgress, openTargetsSheet, segSwitch, showPanel, closePanel, headedCard, batchCards, progressChart, candidateTags, ofTargets,
+  tabWord,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -75,7 +76,7 @@ function nav() {
   return h('nav', { class: 'nav' }, tabs.map(([id, label]) =>
     // a student's page is part of My students, so that tab stays chosen there; tapping it goes back to the list
     h('button', { class: 'tab' + (sv.tab === id ? ' on' : ''), onclick: () => goTab(id) },
-      label, id === 'students' && waiting > 0 ? h('span', { class: 'badge' }, waiting) : null)));
+      tabWord(label), id === 'students' && waiting > 0 ? h('span', { class: 'badge' }, waiting) : null)));
 }
 
 function body() {
@@ -207,9 +208,10 @@ function studentsView() {
       h('button', { class: 'srow', onclick: () => { sv.detailTab = 'sign'; loadDetail(s.candidate); } },
         h('span', { class: 'srow-main' },
           accountLines(s.candidate, s.name),
-          h('span', { class: 'muted small' }, lastLogged(s))),
-        // how much of the targets, "No case in 6 months", and what waits for a signature (candidateTags in ui.js)
-        candidateTags({ share: s.target_share, lastLogged: s.last_logged, toSign: s.unsigned, entries: s.entries })));
+          h('span', { class: 'muted small' }, lastLogged(s, { share: true }))),
+        // "No new cases in the last N months" and what waits for a signature (candidateTags in ui.js); how much of the
+        // targets is in the grey line since 0.20.33 (a tag before), like an administrator's Overview
+        candidateTags({ lastLogged: s.last_logged, toSign: s.unsigned, entries: s.entries })));
     const drawList = () => {
       sv.myQuery = input.value;
       const shown = list.filter(matches(input.value));
@@ -230,7 +232,10 @@ const matches = (text) => {
 };
 
 // "12 cases · last case logged 3 days ago" (the day the student logged it on their tablet), or just "No cases yet".
-const lastLogged = (s) => (s.entries ? `${cases(s.entries)} · last case logged ${daysAgo(s.last_logged)}` : 'No cases yet');
+// share: "12 cases · 62% of targets · last case logged 3 days ago" when there are targets (My candidates, since 0.20.33).
+const lastLogged = (s, { share = false } = {}) => (s.entries
+  ? [cases(s.entries), share && s.target_share !== null && s.target_share !== undefined ? ofTargets(s.target_share) : null, `last case logged ${daysAgo(s.last_logged)}`].filter(Boolean).join(' · ')
+  : 'No cases yet');
 
 function errorBox() {
   return h('div', { class: 'card' },

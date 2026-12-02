@@ -288,6 +288,7 @@ export function progress(entries) {
 // how many cases share that candidate, hospital, procedure, role and month); the functions take both.
 
 const performedRole = (r) => r === 'supervised' || r === 'independent';
+const CHART_ROLES = ['observing', 'assisting', 'supervised', 'independent'];
 const monthOf = (e) => e.month || String(e.performed_on || '').slice(0, 7);
 const countOf = (e) => (Number.isInteger(e.n) ? e.n : 1);
 const isDeliveryId = (id) => !!(findProcedure(id) && findProcedure(id).delivery);
@@ -322,9 +323,11 @@ export function byMonth(rows) {
   for (const e of rows) {
     const m = monthOf(e);
     if (!/^\d{4}-\d{2}$/.test(m)) continue;
-    const c = out[m] || (out[m] = { total: 0, performed: 0, supervised: 0, independent: 0 });
+    // every role apart too (observing and assisting since 0.20.33: a colour each on the graph)
+    const c = out[m] || (out[m] = { total: 0, performed: 0, observing: 0, assisting: 0, supervised: 0, independent: 0 });
     c.total += countOf(e);
-    if (performedRole(e.role)) { c.performed += countOf(e); c[e.role] += countOf(e); }
+    if (performedRole(e.role)) c.performed += countOf(e);
+    if (CHART_ROLES.includes(e.role)) c[e.role] += countOf(e);
   }
   return out;
 }

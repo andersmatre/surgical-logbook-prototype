@@ -12,6 +12,7 @@ import * as api from './api.js';
 import {
   h, timeAgo, stat, cases, initUi, appShell, pageScroll, setPageScroll, toast, hideToast, openSheet, closeSheet, closeAllSheets, openCase, confirmOver, confirmSheet, scrollHint, passwordForm, openPrivacy, fact, privacyFact, advancedCard,
   procedureProgress, progressChart, filterButton, openFilterSheet, signTag, popMenu, closePanel, headedCard, cardHead,
+  tabWord,
 } from './ui.js';
 import { mountSupervisor } from './supervisor.js';
 import { mountAdministrator } from './administrator.js';
@@ -232,7 +233,7 @@ function header() {
 
 function nav() {
   return h('nav', { class: 'nav' }, TABS.map(([id, label]) =>
-    h('button', { class: 'tab' + (state.tab === id ? ' on' : ''), onclick: () => { state.tab = id; render(); setPageScroll(0); } }, label)));
+    h('button', { class: 'tab' + (state.tab === id ? ' on' : ''), onclick: () => { state.tab = id; render(); setPageScroll(0); } }, tabWord(label))));
 }
 
 // ---- login, password, hospital ------------------------------------------------

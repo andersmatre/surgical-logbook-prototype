@@ -78,14 +78,20 @@ test('every button has the same corners as Cancel: no pill-shaped buttons', () =
   assert.doesNotMatch(css, /\.choices\.scale \.choice \{[^}]*border-radius/, 'the Apgar buttons keep the corners of the other choices');
 });
 
-test('every row of tabs looks like the tabs at the top: a white bar, square corners, the open tab light blue with a blue line', () => {
+test('every row of tabs looks like the tabs at the top: a white bar, the open tab light blue with a blue line under its word', () => {
   const css = read('style.css');
   const bar = /\n\.ctabs \{[^}]*\}/.exec(css)[0];
   assert.match(bar, /background: var\(--card\)/);
-  assert.match(bar, /border-radius: var\(--radius\) var\(--radius\) 0 0/, 'round at the top only: round bottom corners cut off the blue line (since 0.20.28)');
+  assert.match(bar, /border-radius: var\(--radius\);/, 'round at all four corners: the blue line is under the word, away from the edge (since 0.20.33)');
   const on = /\n\.ctab\.on \{[^}]*\}/.exec(css)[0];
   assert.match(on, /background: var\(--main-light\)/);
-  assert.match(on, /box-shadow: inset 0 -3px 0 var\(--main\)/, 'the blue line, like .tab.on at the top');
+  assert.doesNotMatch(on, /box-shadow/, 'no line along the bottom of the tab');
+  assert.doesNotMatch(/\n\.tab\.on \{[^}]*\}/.exec(css)[0], /box-shadow/, 'nor at the top of the app');
+  assert.match(css, /\n\.on > \.tab-word::after \{ visibility: visible; \}/, 'the blue line under the open tab\'s word');
+  for (const f of ['ui.js', 'app.js', 'supervisor.js', 'administrator.js']) assert.match(read(f), /tabWord\(/, `${f}: its tabs have their word in a .tab-word`);
+  assert.match(/\n\.nav \{[^}]*\}/.exec(css)[0], /position: relative/, 'the line can slide inside the tabs at the top');
+  assert.match(/\n\.nav \{[^}]*\}/.exec(css)[0], /border-radius: 0 0 var\(--radius\) var\(--radius\)/, 'its bottom corners round like a card\'s');
+  assert.match(/export function appShell[\s\S]*?\n\}/.exec(read('ui.js'))[0], /slideLine\(nav, /, 'the line at the top slides too, like in the other rows of tabs');
   assert.doesNotMatch(css, /\.main \.ctabs/, 'one design for the tabs on a page and in a pop-up');
   assert.doesNotMatch(/\n\.ctab \{[^}]*\}/.exec(css)[0], /background-color/, 'the background does not fade: it blinked after a tap, like a double tap');
 });

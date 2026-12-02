@@ -19,7 +19,11 @@ test('the demo data has every kind of account and every kind of screen state', a
   assert.equal(count(db, "SELECT COUNT(*) n FROM events WHERE owner = 'CC1001' AND type = 'sign'"), 35);
   assert.equal(count(db, "SELECT COUNT(*) n FROM events WHERE owner = 'CC1001' AND type = 'void'"), 3);
   assert.equal(count(db, "SELECT COUNT(*) n FROM events WHERE owner = 'CC1003' AND type = 'sign'"), 0, 'CC1003 has nothing signed');
-  assert.equal(count(db, "SELECT COUNT(*) n FROM events WHERE owner = 'CC1004'"), 0, 'CC1004 is the empty state');
+  // CC1004: one case, 8 months ago (since 0.20.33; before, no entries at all)
+  assert.equal(count(db, "SELECT COUNT(*) n FROM events WHERE owner = 'CC1004' AND type = 'entry'"), 1, 'CC1004 has one case');
+  const old = db.prepare("SELECT json_extract(payload, '$.performed_on') AS d FROM events WHERE owner = 'CC1004'").get().d;
+  const sixMonthsAgo = new Date(); sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+  assert.ok(old < sixMonthsAgo.toISOString().slice(0, 10), 'older than 6 months');
   assert.equal(count(db, "SELECT COUNT(*) n FROM assignments WHERE student = 'CC1004'"), 0);
   assert.equal(count(db, "SELECT COUNT(*) n FROM users WHERE candidate = 'CC1099' AND must_change = 1"), 1, 'CC1099 must still choose a password');
   assert.equal(count(db, "SELECT COUNT(*) n FROM users WHERE candidate = 'CC1001' AND must_change = 0"), 1);

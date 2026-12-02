@@ -9,7 +9,8 @@ import * as core from './core.js';
 import * as api from './api.js';
 import {
   h, timeAgo, fmtDateTime, stat, cases, accountLines, appShell, pageScroll, setPageScroll, keepTyping, toast, openSheet, closeSheet, confirmSheet, saveBlob, fact, privacyFact, advancedCard,
-  caseRow, procTile, procedureProgress, openTargetsSheet, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime, batchCards, candidateTags, progressChart, lineWithTotal,
+  caseRow, procTile, procedureProgress, targetsForm, filterButton, openFilterSheet, signTag, segSwitch, popMenu, showPanel, closePanel, headedCard, overTime, batchCards, candidateTags, progressChart, lineWithTotal, ofTargets,
+  tabWord,
 } from './ui.js';
 
 const ENDED = Symbol('session ended'); // the server ended the session; app.js shows the login screen
@@ -22,6 +23,7 @@ const fresh = () => ({
   tab: 'overview', users: null, stats: null, audit: null,
   loading: false, error: '', query: '', filter: 'all', addRole: 'student', draft: { ids: '', id: '', name: '' },
   adding: false, // Manage users: the page to add users is open (instead of the list)
+  standard: null, // Manage users: the Standard targets page is open (instead of the list); see standardView
   graphs: null, // Overview: the Graphs page is open (instead of the overview): { show, batch, candidate, hospital }
   people: 'anonymous', // the spreadsheets: 'anonymous' (codes instead of people) or 'names'; anonymous at every login
   picked: new Set(), // the spreadsheets ticked on Download data (none at first)
@@ -83,7 +85,7 @@ function nav() {
   // Manage users holds the list of every account and, behind its "Add users" button, the page to add users
   const tabs = [['overview', 'Overview'], ['users', 'Manage users'], ['download', 'Download data'], ['more', 'More']];
   return h('nav', { class: 'nav' }, tabs.map(([id, label]) =>
-    h('button', { class: 'tab' + (ad.tab === id ? ' on' : ''), onclick: () => goTab(id) }, label)));
+    h('button', { class: 'tab' + (ad.tab === id ? ' on' : ''), onclick: () => goTab(id) }, tabWord(label))));
 }
 
 // There is no Refresh button: Overview, Manage users and More (recent changes, last backup) are fetched again each
@@ -96,6 +98,7 @@ function goTab(id) {
   ad.tab = id;
   ad.detail = null;
   ad.adding = false;
+  ad.standard = null;
   ad.graphs = null;
   setPageScroll(0);
   draw();
@@ -108,7 +111,7 @@ function watchVisibility() {
   watching = true;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !ctx || !ctx.root.querySelector('[data-admin]')) return;
-    if (document.getElementById('overlay')?.classList.contains('open') || ad.loading || ad.detail?.loading || ad.adding) return;
+    if (document.getElementById('overlay')?.classList.contains('open') || ad.loading || ad.detail?.loading || ad.adding || ad.standard) return;
     if (ad.detail) loadDetail(ad.detail.candidate, { quiet: true });
     else if (FETCHED.includes(ad.tab)) loadAll({ quiet: true });
   });
@@ -116,7 +119,7 @@ function watchVisibility() {
 
 function body() {
   if (ad.error) return h('div', { class: 'card' }, h('p', { class: 'error' }, ad.error), h('button', { class: 'btn', onclick: () => loadAll() }, 'Try again'));
-  if (ad.tab === 'users') return ad.adding ? addView() : usersView();
+  if (ad.tab === 'users') return ad.adding ? addView() : ad.standard ? standardView() : usersView();
   if (ad.tab === 'download') return downloadView();
   if (ad.tab === 'more') return moreView();
   return overviewView();
@@ -196,7 +199,8 @@ function overviewView() {
   };
   return h('section', {}, // no heading: the open tab at the top (Overview) is the page's name
     h('div', { class: 'stats four' }, stat(t.students, 'candidates'), stat(t.supervisors, 'supervisors'), stat(t.entries, 'cases'), stat(s.hospitals.filter((x) => x.hospital !== '(not recorded)').length, 'hospitals')), // hospitals with at least one case
-    h('button', { class: 'btn ghost wide page-btn', type: 'button', onclick: () => { ad.graphs = { show: 'all' }; setPageScroll(0); draw(); } }, 'View graphs'),
+    // the small arrow on the right (.go, since 0.20.33): it opens a page, like the rows that open something
+    h('button', { class: 'btn ghost wide page-btn go', type: 'button', onclick: () => { ad.graphs = { show: 'all' }; setPageScroll(0); draw(); } }, 'View graphs'),
     switcher('overTab', [['students', 'Candidates'], ['procedures', 'Procedures'], ['hospitals', 'Hospitals']], 'What to show'),
     (pages[ad.overTab] || pages.students)());
 }
@@ -251,7 +255,8 @@ function graphsView(s) {
   if (g.show === 'hospital' && !hospitals.some(([id]) => id === g.hospital)) g.hospital = hospitals[0] && hospitals[0][0];
   const set = (change) => { Object.assign(g, change); draw(); };
 
-  const showChoice = { label: 'Show', value: SHOW_CHOICES.find(([id]) => id === g.show)[1], open: () => pick('Show',
+  // not Everyone, the page's start: Show and the batch, candidate or hospital are changed (a blue Change; overTime)
+  const showChoice = { label: 'Show', changed: g.show !== 'all', value: SHOW_CHOICES.find(([id]) => id === g.show)[1], open: () => pick('Show',
     SHOW_CHOICES.map(([id, label]) => ({ label, n: id === 'all' ? total(rows) : { batch: batches, candidate: candidates, hospital: hospitals }[id].length, on: id === g.show, pick: () => set({ show: id }) }))) };
   const which = {
     batch: ['Batch', batches, g.batch, (id) => total(rows.filter((x) => batches.find(([b]) => b === id)[2].has(x.candidate)))],
@@ -260,7 +265,7 @@ function graphsView(s) {
   }[g.show];
   // a candidate by name, with the number under it (the search finds both)
   const subOf = (id, label) => (g.show === 'candidate' && label !== id ? id : null);
-  const whichChoice = which && which[1].length ? { label: which[0], value: (which[1].find(([id]) => id === which[2]) || [, ''])[1], open: () => pick(which[0],
+  const whichChoice = which && which[1].length ? { label: which[0], changed: true, value: (which[1].find(([id]) => id === which[2]) || [, ''])[1], open: () => pick(which[0],
     which[1].map(([id, label]) => ({ label, sub: subOf(id, label), n: which[3](id), on: id === which[2], pick: () => set({ [g.show]: id }) }))) } : null;
 
   const back = h('button', {
@@ -274,6 +279,7 @@ function graphsView(s) {
       key: 'graphs', rows: scoped[g.show](), before: [showChoice, whichChoice],
       // one candidate: the line of their targets too
       targets: g.show === 'candidate' ? (s.targets || {})[g.candidate] || null : null,
+      onReset: () => { ad.graphs = { show: 'all' }; draw(); }, // Reset: Everyone again, like when the page opens
     }));
 }
 
@@ -297,15 +303,18 @@ function searchable({ key, placeholder, items, matches, item, noMatch, caps = fa
   return [input, list];
 }
 
+// A candidate on the Overview: the name and number, under it in grey "12 cases · 62% of targets · last case 3 Oct"
+// (how much of the targets in that line since 0.20.33, a tag before); on the right the tags ("No new cases in the
+// last 7 months", "Disabled"; candidateTags in ui.js; no "to sign": an administrator does not sign, since 0.20.15); and
+// a small arrow at the edge that says it opens, like a case in History (.srow.go).
 function studentRow(st) {
+  const line = st.last_performed_on
+    ? [cases(st.entries), st.target_share === null || st.target_share === undefined ? null : ofTargets(st.target_share), `last case ${core.fmtDate(st.last_performed_on)}`].filter(Boolean).join(' · ')
+    : 'No cases yet';
   return h('li', {},
-    h('button', { class: 'srow', onclick: () => openStudent(st.candidate) },
-      h('span', { class: 'srow-main' },
-        accountLines(st.candidate, st.name),
-        h('span', { class: 'muted small' }, st.last_performed_on ? `${cases(st.entries)} · last case ${core.fmtDate(st.last_performed_on)}` : 'No cases yet')),
-      // how much of the targets and "No case in 6 months" (candidateTags in ui.js); no "to sign": an administrator
-      // does not sign (since 0.20.15)
-      candidateTags({ share: st.target_share, lastLogged: st.last_logged, disabled: st.disabled, signing: false })));
+    h('button', { class: 'srow go', onclick: () => openStudent(st.candidate) },
+      h('span', { class: 'srow-main' }, accountLines(st.candidate, st.name), h('span', { class: 'muted small' }, line)),
+      candidateTags({ lastLogged: st.last_logged, disabled: st.disabled, signing: false })));
 }
 
 // ---- downloads ---------------------------------------------------------------------------------
@@ -514,7 +523,7 @@ function detailView() {
   const head = (tabs, stats = null) => h('div', { class: 'sheet-head' },
     h('div', { class: 'case-top' },
       h('div', { class: 'case-top-text' }, h('h3', { class: 'case-title' }, name || d.candidate), name ? h('p', { class: 'case-sub' }, d.candidate) : null),
-      ad.users?.some((u) => u.id === d.candidate) ? h('button', { class: 'btn ghost', type: 'button', onclick: () => openUser(d.candidate) }, 'Account') : null),
+      ad.users?.some((u) => u.id === d.candidate) ? h('button', { class: 'btn ghost acct-btn', type: 'button', onclick: () => openUser(d.candidate) }, 'Account', cogIcon()) : null), // the cog: it opens the account's settings, like a row under Manage users
     stats, tabs);
   if (d.loading) return { head: head(null), body: h('p', { class: 'muted' }, 'Loading cases…') };
   if (d.error) return { head: head(null), body: h('div', { class: 'card' }, h('p', { class: 'error' }, d.error), h('button', { class: 'btn', onclick: () => loadDetail(d.candidate) }, 'Try again')) };
@@ -584,46 +593,82 @@ function usersView() {
   input.addEventListener('input', drawList);
   drawList();
   // no heading (the open tab at the top, Manage users, is the page's name); at the top "Add users", which opens the
-  // page to add users, and under it "Standard targets" (the targets for every candidate): wide white buttons like
-  // "View graphs" on the Overview (.page-btn)
+  // page to add users, and beside it "Standard targets" (the targets for every candidate; a page too since 0.20.33):
+  // wide white buttons like "View graphs" on the Overview (.page-btn), with its small arrow, as each opens a page
   const head = h('div', { class: 'users-head' },
-    h('button', { class: 'btn ghost wide page-btn', type: 'button', onclick: () => { ad.adding = true; setPageScroll(0); draw(); } }, 'Add users'),
-    h('button', { class: 'btn ghost wide page-btn', type: 'button', onclick: openStandardTargets }, 'Standard targets'));
+    h('button', { class: 'btn ghost wide page-btn go', type: 'button', onclick: () => { ad.adding = true; setPageScroll(0); draw(); } }, 'Add users'),
+    h('button', { class: 'btn ghost wide page-btn go', type: 'button', onclick: openStandardTargets }, 'Standard targets'));
   return h('section', {}, head, input,
     h('div', { class: 'filters one' }, filterButton('Show', show[1], ad.filter !== 'all', openShowFilter)),
     shown, list);
 }
 
-// The standard targets for every student: the same pop-up as a supervisor's "Change targets" (openTargetsSheet in
-// ui.js), fetched fresh when it opens. A supervisor can change them for one student; those students keep their own.
-async function openStandardTargets() {
-  let r;
-  try { r = await call(api.adminStandardTargets); }
-  catch (e) { toast('Could not open the standard targets', { sub: e.message }); return; }
-  if (r === ENDED) return;
-  openTargetsSheet({
-    title: 'Standard targets',
-    sub: 'For every candidate',
-    intro: 'How many of each procedure every candidate should perform as surgeon. A supervisor can change them for one candidate. Leave empty for no target.',
-    current: r.targets,
-    onSave: async (changes) => {
-      try {
-        const s = await call((t) => api.adminSetStandardTargets(t, changes));
-        if (s === ENDED) return;
-        toast('Standard targets saved', { sub: 'Candidates see them under Progress after the next sync.' });
-        loadAll({ quiet: true }); // for Recent changes
-      } catch (e) {
-        toast('Could not save the standard targets', { sub: e.message });
-      }
-    },
-  });
+// The standard targets for every candidate: a page of Manage users with an arrow back, like Add users (since 0.20.33;
+// before, the same pop-up as a supervisor's "Change targets", which a supervisor still has). The same rows to fill in
+// (targetsForm in ui.js), fetched fresh when it opens; Save in the bar at the bottom of the screen, so it stays in
+// reach while the list scrolls. A supervisor can change them for one candidate; those candidates keep their own.
+// ad.standard: { targets (null while loading), error, kept: what was typed, so a fresh answer from the server keeps it }.
+function openStandardTargets() {
+  ad.standard = { targets: null, error: '', saving: false, kept: { values: {}, query: '' } };
+  setPageScroll(0);
+  draw();
+  loadStandardTargets();
+}
+
+async function loadStandardTargets() {
+  const st = ad.standard;
+  if (!st) return;
+  st.error = '';
+  try {
+    const r = await call(api.adminStandardTargets);
+    if (r === ENDED) return;
+    st.targets = r.targets || {};
+  } catch (e) {
+    st.error = `Could not open the standard targets. ${e.message}`;
+  }
+  if (ad.standard === st) draw();
+}
+
+function closeStandardTargets() {
+  ad.standard = null;
+  setPageScroll(0);
+  draw();
+}
+
+function standardView() {
+  const st = ad.standard;
+  const back = h('button', { class: 'back-btn', type: 'button', 'aria-label': 'Back to the list of users', onclick: closeStandardTargets });
+  const head = h('div', { class: 'detail-head' }, back, h('div', { class: 'detail-title' }, h('h2', {}, 'Standard targets')));
+  const intro = h('p', { class: 'muted small card-note' }, 'How many of each procedure every candidate should perform as surgeon. A supervisor can change them for one candidate. Leave empty for no target.');
+  if (st.error) return h('section', { class: 'add-tab' }, head, h('div', { class: 'card' }, h('p', { class: 'error' }, st.error), h('button', { class: 'btn', type: 'button', onclick: () => { st.error = ''; draw(); loadStandardTargets(); } }, 'Try again')));
+  if (!st.targets) return h('section', { class: 'add-tab' }, head, h('p', { class: 'muted' }, 'Loading…'));
+  const form = targetsForm({ current: st.targets, kept: st.kept });
+  const save = async () => {
+    const changes = form.check();
+    if (!changes || st.saving) return;
+    if (!Object.keys(changes).length) { closeStandardTargets(); return; } // nothing changed: Save just goes back, like the pop-up
+    st.saving = true;
+    try {
+      const s = await call((t) => api.adminSetStandardTargets(t, changes));
+      if (s === ENDED) return;
+      toast('Standard targets saved', { sub: 'Candidates see them under Progress after the next sync.' });
+      if (ad.standard === st) closeStandardTargets();
+      loadAll({ quiet: true }); // for Recent changes
+    } catch (e) {
+      st.saving = false;
+      toast('Could not save the standard targets', { sub: e.message });
+    }
+  };
+  bottomBar = h('div', { class: 'sign-bar' }, h('button', { class: 'btn save', type: 'button', onclick: save }, 'Save'));
+  return h('section', { class: 'add-tab standard-tab' }, head,
+    h('div', { class: 'card' }, h('h3', { class: 'card-head' }, 'For every candidate'), intro, form.search, form.list, form.err));
 }
 
 function userRow(u) {
   const meta = [ROLE_NAME[u.role], `last login ${u.last_login_at ? timeAgo(u.last_login_at) : 'never'}`, u.role === 'student' ? cases(u.entries) : null].filter(Boolean).join(' · ');
   // laid out like the rows on Overview and a supervisor's My candidates: the name, the id under it, then a grey line;
-  // on the right the tag, then a cog in the main colour (since 0.20.29), like the "+" and ">" on New case: the row
-  // opens the account's settings
+  // on the right the tag, then a cog (since 0.20.29; thin and grey since 0.20.33), like the "+" and ">" on New case:
+  // the row opens the account's settings
   return h('li', {},
     h('button', { class: 'srow', onclick: () => openUser(u.id) },
       h('span', { class: 'srow-main' },
@@ -634,7 +679,7 @@ function userRow(u) {
         cogIcon())));
 }
 
-// A cog drawn in SVG (no icon file), in the main colour like the "+" and ">" on New case. The shape is Feather's
+// A cog drawn in SVG (no icon file), thin and grey like the "+" and ">" on New case (.srow-cog). The shape is Feather's
 // "settings" icon (MIT licence, feathericons.com).
 function cogIcon() {
   const ns = 'http://www.w3.org/2000/svg';

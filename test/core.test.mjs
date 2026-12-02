@@ -214,13 +214,13 @@ test('over time: cases per month, the months a chart shows, the periods to choos
     e('2025-06-01', 'independent', 'appendectomy'), e('2025-06-02', 'assisting', 'appendectomy'), e(null, 'supervised')];
   const counts = core.byMonth(list);
   assert.deepEqual(counts, {
-    '2026-01': { total: 2, performed: 1, supervised: 1, independent: 0 },
-    '2026-03': { total: 1, performed: 1, supervised: 0, independent: 1 },
-    '2025-06': { total: 2, performed: 1, supervised: 0, independent: 1 },
-  }, 'only months with a case; no date: left out; supervised and independent apart too');
+    '2026-01': { total: 2, performed: 1, observing: 1, assisting: 0, supervised: 1, independent: 0 },
+    '2026-03': { total: 1, performed: 1, observing: 0, assisting: 0, supervised: 0, independent: 1 },
+    '2025-06': { total: 2, performed: 1, observing: 0, assisting: 1, supervised: 0, independent: 1 },
+  }, 'only months with a case; no date: left out; every role apart too (observing and assisting since 0.20.33)');
   // the server's table for the Graphs page: a row counts n cases
   assert.deepEqual(core.byMonth([{ procedure: 'cs', role: 'supervised', month: '2026-01', n: 3 }, { procedure: 'cs', role: 'assisting', month: '2026-01', n: 2 }]),
-    { '2026-01': { total: 5, performed: 3, supervised: 3, independent: 0 } });
+    { '2026-01': { total: 5, performed: 3, observing: 0, assisting: 2, supervised: 3, independent: 0 } });
   // which cases a graph counts: the procedures (all, surgeries, deliveries, a heading, one procedure) and the role
   const kinds = [{ procedure: 'cs', role: 'supervised' }, { procedure: 'normal_delivery', role: 'observing' }, { procedure: 'ing_hernia', role: 'assisting' }, { procedure: 'appendectomy', role: 'independent' }];
   const pick = (p, r) => kinds.filter(core.caseFilter(p, r)).map((x) => x.procedure);

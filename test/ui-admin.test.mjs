@@ -116,6 +116,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('.main .batch-stats'), null);
   const row1 = byText('.srow', 'CC1001');
   assert.match(row1.textContent, /2 cases · last case 20 Oct/);
+  assert.ok(row1.classList.contains('go'), 'a small arrow on the right: it opens (since 0.20.33)');
   assert.equal(row1.querySelector('.tag'), null, 'no "to sign" or "All signed" on a row: an administrator does not sign (since 0.20.15); no targets here either');
   type($('.search'), 'cc 1002');
   assert.deepEqual($$('.srow strong').map((e) => e.textContent), ['CC1002'], 'the search narrows the list');
@@ -160,22 +161,26 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   const filterValues = () => $$('.graph-setup .fact-text strong').map((x) => x.textContent);
   const choice = (label) => $$('.graph-setup .fact').find((f) => f.querySelector('.fact-text > span').textContent === label).querySelector('.change');
   assert.deepEqual(filterValues(), ['Everyone', 'All procedures', 'All roles', 'Last 12 months']);
+  assert.equal($('.graph-setup .changed'), null, 'nothing changed yet: every Change is white');
+  assert.equal($('.graph-setup .reset'), null, 'and no Reset');
   assert.deepEqual($$('.main .card-head').map((x) => x.textContent), ['What to show', 'Cases per month'], 'no target line for everyone');
   clean(); // without the target line, no stray "null" where it would be
-  assert.deepEqual($$('.main .chart-legend > span').map((x) => x.textContent), ['Independent or supervised', 'Observed or assisted'], 'the dark blue in the roles\' own words (since 0.20.26)');
+  assert.deepEqual($$('.main .chart-legend > span').map((x) => x.textContent), ['Independent', 'Supervised', 'Assisted', 'Observed'], 'a colour per role, darkest first (since 0.20.33)');
   await click(choice('Period'), 50);
   await click(byText('.sheet .opt', '2026'), 50);
+  assert.deepEqual($$('.graph-setup .change.changed').map((b) => b.getAttribute('aria-label')), ['Change period'], 'the changed choice is blue (since 0.20.33)');
+  assert.equal($('.graph-setup-head .reset').textContent, 'Reset', 'and Reset on the line of "What to show"');
   const october = () => $$('.chart-col').map((c) => c.getAttribute('aria-label')).find((l) => l.startsWith('October 2026'));
-  assert.equal(october(), 'October 2026: 3 cases, 3 supervised, 0 independent');
+  assert.equal(october(), 'October 2026: 3 cases, 3 supervised');
   await click(choice('Show'), 50);
   assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['Everyone', 'A batch', 'A candidate', 'A hospital']);
   await click(byText('.sheet .opt', 'A hospital'), 50);
   assert.deepEqual(filterValues(), ['A hospital', 'Masanga Hospital', 'All procedures', 'All roles', '2026'], 'the first hospital; the other choices stay');
-  assert.equal(october(), 'October 2026: 3 cases, 3 supervised, 0 independent');
+  assert.equal(october(), 'October 2026: 3 cases, 3 supervised');
   await click(choice('Show'), 50);
   await click(byText('.sheet .opt', 'A candidate'), 50);
   assert.equal(filterValues()[1], 'CC1001');
-  assert.equal(october(), 'October 2026: 2 cases, 2 supervised, 0 independent');
+  assert.equal(october(), 'October 2026: 2 cases, 2 supervised');
   await click(choice('Procedures'), 50);
   assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['All procedures', 'Surgeries', 'Deliveries', 'Appendicectomy', 'Caesarean section'],
     'all, surgeries, deliveries, then the procedures this candidate has');
@@ -184,13 +189,13 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   await click(byText('.sheet .opt', 'Caesarean section'), 20);
   await click(byText('.sheet .btn', 'Show'), 50);
   assert.equal(filterValues()[2], 'Appendicectomy, Caesarean section');
-  assert.equal(october(), 'October 2026: 2 cases, 2 supervised, 0 independent', 'both procedures counted');
+  assert.equal(october(), 'October 2026: 2 cases, 2 supervised', 'both procedures counted');
   await click(choice('Procedures'), 50);
   assert.deepEqual($$('.sheet .opt.on > .opt-text').map((x) => x.textContent), ['Appendicectomy', 'Caesarean section'], 'what was chosen is ticked');
   await click(byText('.sheet .opt', 'Appendicectomy'), 20);
   await click(byText('.sheet .btn', 'Show'), 50);
   assert.equal(filterValues()[2], 'Caesarean section');
-  assert.equal(october(), 'October 2026: 1 case, 1 supervised, 0 independent');
+  assert.equal(october(), 'October 2026: 1 case, 1 supervised');
   await click(choice('Role'), 50);
   assert.deepEqual($$('.sheet .opt > span:first-child').map((x) => x.textContent), ['All roles', 'Independent', 'Supervised', 'Assisted', 'Observed'], 'no "Performed": independent and supervised apart (since 0.20.26)');
   // several roles at once (since 0.20.31): a tap ticks, Show applies
@@ -199,16 +204,20 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.deepEqual($$('.sheet .opt.on > .opt-text').map((x) => x.textContent), ['Independent', 'Supervised'], 'two ticked; "All roles" no longer');
   await click(byText('.sheet .btn', 'Show'), 50);
   assert.equal(filterValues()[3], 'Independent, Supervised');
-  assert.equal(october(), 'October 2026: 1 case, 1 supervised, 0 independent');
+  assert.equal(october(), 'October 2026: 1 case, 1 supervised');
   await click(choice('Role'), 50);
   await click(byText('.sheet .opt', 'All roles'), 20);
   await click(byText('.sheet .opt', 'Observed'), 20);
   await click(byText('.sheet .btn', 'Show'), 50);
   assert.equal(filterValues()[3], 'Observed');
-  assert.equal(october(), 'October 2026: 0 cases, 0 supervised, 0 independent');
+  assert.equal(october(), 'October 2026: 0 cases');
   await click(choice('Show'), 50);
   await click(byText('.sheet .opt', 'A batch'), 50);
   assert.match($('.main').textContent, /No batch to show yet\./, 'none of these candidate numbers is a batch');
+  await click($('.graph-setup .reset'), 50);
+  assert.deepEqual(filterValues(), ['Everyone', 'All procedures', 'All roles', 'Last 12 months'], 'Reset: back to how the page started');
+  assert.equal($('.graph-setup .changed'), null);
+  assert.equal($('.graph-setup .reset'), null);
   await click($('.back-btn'), 100);
   assert.ok(byText('.btn', 'View graphs'), 'the arrow goes back to the overview');
   // a long list of choices (candidates, hospitals, procedures) has a search, which finds the grey line (a number) too
@@ -262,6 +271,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.equal($('#panel .card-head-note').textContent, 'Only supervised or independent cases count towards the targets');
   setStandardTargets(server.db, 'ADMIN-ANDERS', { appendectomy: 0 }, new Date().toISOString()); // as before, for the tests below
   // Account: the same pop-up as under Users, on top; "View" by Cases there just goes back to the student
+  assert.ok(byText('#panel .case-top .btn', 'Account').querySelector('.srow-cog'), 'a cog right of the word (since 0.20.33)');
   await click(byText('#panel .case-top .btn', 'Account'), 200);
   assert.ok(byText('#overlay .sheet .acct-title', 'Supervisors'));
   await click(byText('#overlay .sheet .fact', 'Cases').querySelector('.change'));
@@ -279,24 +289,30 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   assert.ok(byText('.users-head .btn', 'Add users'), '"Add users" stays at the top');
   assert.equal($$('.main .srow').length, $$('.main .srow .srow-cog').length, 'a cog on the right of every account (since 0.20.29)');
   assert.ok($$('.main .srow').length > 0);
-  // "Standard targets" beside it: the same pop-up as a supervisor's targets, for every student
+  // "Standard targets" beside it: a page with an arrow back, like Add users (since 0.20.33; a pop-up before, which a
+  // supervisor still has), the same rows as a supervisor's targets, Save in the bar at the bottom
   assert.deepEqual($$('.users-head .btn').map((b) => b.textContent), ['Add users', 'Standard targets'], '"Add users" first, "Standard targets" beside it');
+  assert.ok($$('.users-head .btn').every((b) => b.classList.contains('go')), 'each with the small arrow: it opens a page');
   await click(byText('.users-head .btn', 'Standard targets'), 200);
-  assert.equal($('.sheet h3').textContent, 'Standard targets');
-  assert.equal($('.sheet .targets-name').textContent, 'For every candidate');
-  assert.equal($$('.sheet .trow').length, TARGET_PROCEDURES.length, 'every procedure that can get a target');
-  assert.equal($('.sheet .std-note'), null, 'no "Standard" notes on the standard itself');
+  assert.equal($('.main .detail-title h2').textContent, 'Standard targets');
+  assert.equal($('.sheet'), null, 'a page, not a pop-up');
+  assert.equal($$('.main .trow').length, TARGET_PROCEDURES.length, 'every procedure that can get a target');
+  assert.equal($('.main .std-note'), null, 'no "Standard" notes on the standard itself');
   type($('#t-cs'), '15');
   type($('#t-appendectomy'), '8');
-  await click(byText('.sheet .btn', 'Save'), 500);
+  await click(byText('.bottom-bar .btn', 'Save'), 500);
   assert.match($('#toast').textContent, /Standard targets saved/);
   assert.deepEqual(standardTargets(server.db), { cs: 15, appendectomy: 8 });
+  assert.ok(byText('.users-head .btn', 'Standard targets'), 'saved: back to the list of users');
   await click(byText('.users-head .btn', 'Standard targets'), 200);
   assert.equal($('#t-cs').value, '15', 'filled in when opened again');
   type($('#t-cs'), '');
   type($('#t-appendectomy'), '');
-  await click(byText('.sheet .btn', 'Save'), 500);
+  await click(byText('.bottom-bar .btn', 'Save'), 500);
   assert.deepEqual(standardTargets(server.db), {}, 'empty removes them');
+  await click(byText('.users-head .btn', 'Standard targets'), 200);
+  await click($('.back-btn'), 100);
+  assert.ok(byText('.users-head .btn', 'Add users'), 'the arrow goes back to the list');
   assert.equal($$('.srow').length, 4);
   // a small heading per kind of account, like the week headings in History, each over its own rows
   const heads = () => $$('.main .card.headed > .card-head').map((e) => [e.textContent, e.parentNode.querySelectorAll('.srow').length]);

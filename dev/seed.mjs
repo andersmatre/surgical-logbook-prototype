@@ -18,7 +18,7 @@ export const DEMO_ACCOUNTS = [
   { id: 'CC1001', role: 'student', name: 'Demo Candidate One', note: 'many entries, some signed, some deleted, four targets' },
   { id: 'CC1002', role: 'student', name: 'Demo Candidate Two', note: 'a few entries' },
   { id: 'CC1003', role: 'student', name: 'Demo Candidate Three', note: 'a medium amount, none signed' },
-  { id: 'CC1004', role: 'student', name: 'Demo Candidate Four', note: 'no entries yet (empty screens)' },
+  { id: 'CC1004', role: 'student', name: 'Demo Candidate Four', note: 'one case, 8 months ago: "No new cases in the last 8 months" (until 0.20.33 no entries: the empty screens)' },
   { id: 'CC1099', role: 'student', name: 'Demo New Candidate', note: 'has not chosen a password yet', fresh: true },
   { id: '1997-03D', role: 'student', name: 'Demo Batch Candidate D', note: 'batch 1997-03: 20 entries, 12 signed', batch: true },
   { id: '1997-03E', role: 'student', name: 'Demo Batch Candidate E', note: 'batch 1997-03: 12 entries, none signed', batch: true },
@@ -72,7 +72,7 @@ function voidEntry(db, student, target, now) {
 }
 
 // Adds the demo data to an open database. Returns false (and changes nothing) if it is already there. An older dev
-// database gets the batch accounts (added in 0.19.8) on its next start, without a reset.
+// database gets the batch accounts (added in 0.19.8) and CC1004's old case (0.20.33) on its next start, without a reset.
 export async function seedDemo(db, { now = Date.now() } = {}) {
   const has = (id) => !!db.prepare('SELECT 1 FROM users WHERE candidate = ?').get(id);
   const nowIso = new Date(now).toISOString();
@@ -83,7 +83,8 @@ export async function seedDemo(db, { now = Date.now() } = {}) {
   };
   const batchAccounts = DEMO_ACCOUNTS.filter((a) => a.batch && !has(a.id));
   if (has('CC1001')) {
-    if (!batchAccounts.length) return false;
+    const quiet = seedQuiet(db, now);
+    if (!batchAccounts.length) return quiet;
     for (const a of batchAccounts) await add(a);
     seedBatch(db, sup, now, nowIso);
     return true;
@@ -101,6 +102,22 @@ export async function seedDemo(db, { now = Date.now() } = {}) {
   signEntries(db, sup, 'CC1002', two.slice(0, 3), nowIso);
 
   addEntries(db, 'CC1003', 25, 1003, now);
+  seedQuiet(db, now);
+  return true;
+}
+
+// CC1004: one case, done and logged 8 months ago and nothing since, so an administrator's Overview shows "No new cases
+// in the last 8 months" (since 0.20.33). Only when CC1004 has nothing yet; returns whether it added the case.
+function seedQuiet(db, now) {
+  if (db.prepare("SELECT 1 FROM events WHERE owner = 'CC1004'").get()) return false;
+  const ago = 245; // about 8 months
+  const ts = new Date(now - ago * 86400000 + 36000000).toISOString();
+  const { clean, reason } = validateEvent({
+    id: 'demo-CC1004-0001', type: 'entry', ts, hospital: 'Masanga Hospital', procedure: 'appendectomy', role: 'supervised',
+    performed_on: day(ago, now), entered_on: day(ago, now),
+  }, 'CC1004');
+  if (!clean) throw new Error(`Seed entry rejected (${reason}); has validateEvent changed?`);
+  insertEvent(db, 'CC1004', clean, ts);
   return true;
 }
 

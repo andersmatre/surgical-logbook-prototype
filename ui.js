@@ -84,10 +84,37 @@ export function saveBlob(blob, filename) {
 // The content sits in .page, which on a touch screen is 1 px taller than the screen (style.css), so a short page can still be dragged and bounce.
 // bottom: buttons that stay at the bottom of the screen (a supervisor's Sign, an administrator's Download), in a white bar under the page, as wide
 // as the top bar; the page scrolls above it, not under it.
-export const appShell = (attrs, top, page, bottom = null) =>
-  h('div', { ...attrs, class: 'shell' }, h('div', { class: 'top-bar' }, top),
+// The tabs at the top (.nav) are drawn anew with the whole screen, so where the open tab's blue line was at the last
+// drawing is kept (navLine), and when another tab is open now the line slides over from there, like in the other rows
+// of tabs (since 0.20.33). Only in the same app (attrs: a candidate's, a supervisor's, an administrator's) and the same
+// width of screen; a drawing with the same tab open (a sync, an answer from the server) does not move it. Most tabs
+// fetch their page when they open and draw the screen again when the answer comes, often while the line is still
+// sliding: then the slide goes on in the new tabs from where it had got to (navSlide), instead of stopping short.
+let navLine = null;
+let navSlide = null;
+const sameAt = (a, b) => !!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width;
+export function appShell(attrs, top, page, bottom = null) {
+  const shell = h('div', { ...attrs, class: 'shell' }, h('div', { class: 'top-bar' }, top),
     h('main', { class: 'main' }, h('div', { class: 'page' }, page)),
     bottom ? h('div', { class: 'bottom-bar' }, h('div', { class: 'bottom-bar-in' }, bottom)) : null);
+  const key = JSON.stringify(attrs);
+  queueMicrotask(() => { // once the new screen is on show and can be measured
+    const nav = shell.querySelector('.nav');
+    if (!nav || !nav.isConnected) return;
+    const same = !!navLine && navLine.key === key && navLine.navWidth === nav.clientWidth;
+    const on = nav.querySelector('.tab.on');
+    const at = lineAt(on);
+    const now = performance.now();
+    if (same && at && navLine.at && !sameAt(navLine.at, at)) { // another tab is open: slide over to it
+      navSlide = { from: navLine.at, to: at, start: now };
+      slideLine(nav, navSlide.from, on);
+    } else if (same && navSlide && sameAt(navSlide.to, at) && now - navSlide.start < SLIDE_MS) { // drawn again mid-slide
+      slideLine(nav, navSlide.from, on, now - navSlide.start);
+    } else navSlide = null;
+    navLine = { key, navWidth: nav.clientWidth, at };
+  });
+  return shell;
+}
 export const pageScroll = () => document.querySelector('.shell > .main')?.scrollTop || 0;
 export function setPageScroll(y) {
   const page = document.querySelector('.shell > .main');
@@ -373,7 +400,7 @@ export function segSwitch(label, tabs, current, onPick) {
     tabs.map(([id, text], k) => h('button', {
       class: k === i ? 'ctab on' : 'ctab', type: 'button', role: 'tab', 'aria-selected': String(k === i),
       onclick: () => { if (k !== i) { slideFrom.set(label, lineAt(el.querySelector('.ctab.on'))); onPick(id); } },
-    }, text)));
+    }, tabWord(text))));
   // Only the tabs with this label slide: the label must be different from any other tabs drawn at the same time (a
   // student's pop-up over the Overview has its own, and the Overview its own). The slide starts once the new tabs
   // are on the screen (after the drawing that is going on now), when they can be measured.
@@ -383,22 +410,37 @@ export function segSwitch(label, tabs, current, onPick) {
   return el;
 }
 
-// Where a tab's blue line is: its left edge and width inside its row of tabs (.ctabs, which is positioned).
-const lineAt = (tab) => (tab && tab.isConnected ? { left: tab.offsetLeft, width: tab.offsetWidth } : null);
+// A tab's word, with its blue line right under it when the tab is open (.tab-word in style.css): every row of tabs,
+// and the tabs at the top of the app.
+export const tabWord = (text) => h('span', { class: 'tab-word' }, text);
+
+// Where a tab's blue line is: under its word, inside its row of tabs (.ctabs, which is positioned and is where the
+// offsets lead). Offsets, not the box on the screen, so a pop-up that is still growing in does not throw it off.
+function lineAt(tab) {
+  const word = tab && tab.isConnected ? tab.querySelector('.tab-word') : null;
+  if (!word) return null;
+  let left = 0;
+  let top = 0;
+  for (let n = word; n && n !== tab.parentNode; n = n.offsetParent) { left += n.offsetLeft; top += n.offsetTop; }
+  return { left, top: top + word.offsetHeight - 3, width: word.offsetWidth };
+}
 
 // The blue line slides from where it was (from: lineAt of the tab that was open) to the tab now open, quickly; the
 // new tab's own line is hidden meanwhile (.sliding). Tabs differ in width, so it moves and changes width together.
 // Nothing for people who ask for less motion, or where the browser cannot animate.
-function slideLine(row, from, to) {
+// elapsed: how far into the slide it starts (ms), when it goes on after the screen was drawn again (appShell).
+const SLIDE_MS = 180;
+function slideLine(row, from, to, elapsed = 0) {
   const end = lineAt(to);
   if (!from || !end || !end.width || typeof row.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  if (from.left === end.left && from.width === end.width) return;
+  if (from.left === end.left && from.top === end.top && from.width === end.width) return;
   row.querySelector(':scope > .tab-line')?.remove();
   const bar = h('span', { class: 'tab-line', 'aria-hidden': 'true' });
   row.append(bar);
   row.classList.add('sliding');
-  const anim = bar.animate([{ left: `${from.left}px`, width: `${from.width}px` }, { left: `${end.left}px`, width: `${end.width}px` }],
-    { duration: 180, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' });
+  const anim = bar.animate([{ left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px` }, { left: `${end.left}px`, top: `${end.top}px`, width: `${end.width}px` }],
+    { duration: SLIDE_MS, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' });
+  if (elapsed > 0) anim.currentTime = elapsed;
   const done = () => { if (bar.isConnected) { bar.remove(); row.classList.remove('sliding'); } };
   anim.onfinish = done;
   anim.oncancel = done;
@@ -612,16 +654,23 @@ export function procTile(name, count, sub, bar = null, cls = '') {
 }
 
 // ---- over time: the charts (since 0.20.0) ----------------------------------------------------------
-// A candidate (administrator and supervisor), a hospital and a batch (administrator): one bar per month, dark for the
-// cases performed (surgeon, or delivered), light for those observed or assisted; for a candidate with targets, a
+// A candidate (administrator and supervisor), a hospital and a batch (administrator): one bar per month, a part in its
+// own colour per role (since 0.20.33; before, dark for performed and light for observed or assisted): independent at the
+// bottom and darkest, then supervised, assisted, and observed on top and lightest; for a candidate with targets, a
 // line of how much of the targets was reached. "Period" chooses the last 12 months or a year. Plain HTML with a little
-// SVG (no library, no build step), so the text stays its normal size on every screen. Colours: --main and
-// --chart-light in style.css, checked together for colour blindness and contrast (one hue, light to dark).
+// SVG (no library, no build step), so the text stays its normal size on every screen. Colours: --role-* in style.css,
+// one hue from light to dark, checked with the dataviz validator (monotone, visible steps, the lightest 2.3:1 on white).
+// [role id, its name on the graph], from the bottom of a bar up; the legend lists them in this order.
+const CHART_ROLES = [['independent', 'Independent'], ['supervised', 'Supervised'], ['assisting', 'Assisted'], ['observing', 'Observed']];
+// "1 independent, 3 supervised, 1 observed": the roles a month has, in the order of the bars
+const splitRoles = (v) => CHART_ROLES.filter(([r]) => v[r]).map(([r, name]) => `${v[r]} ${name.toLowerCase()}`).join(', ');
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = (m) => `${MONTH_LONG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const periodName = (p) => (p === 'last12' ? 'Last 12 months' : p);
 const pct = (x) => `${Math.round(x * 100)}%`;
+// "62% of targets": in the grey line of a candidate's row (a supervisor's My candidates, an administrator's Overview)
+export const ofTargets = (share) => `${pct(share)} of targets`;
 
 // Round steps for the left axis, at most 4 between 0 and the top (never less than 4, so one case is not a full bar).
 function axisTicks(max) {
@@ -664,12 +713,11 @@ function barChart(months, vals) {
   const top = ticks[ticks.length - 1];
   return chartFrame({
     months, ticks,
-    label: (i) => `${monthName(months[i])}: ${cases(vals[i].total)}, ${splitPerformed(vals[i])}`,
+    label: (i) => [`${monthName(months[i])}: ${cases(vals[i].total)}`, splitRoles(vals[i])].filter(Boolean).join(', '),
     tipAt: (i) => vals[i].total,
-    // the light part (observed or assisted) on top of the dark part (performed), a 2 px gap between them
+    // a part per role that has cases, observed on top and independent at the bottom, a 2 px gap between them
     content: (i) => (vals[i].total ? h('span', { class: 'chart-bar', style: `height:${(vals[i].total / top) * 100}%` },
-      vals[i].total - vals[i].performed ? h('span', { class: 'seg seg-other', style: `flex-grow:${vals[i].total - vals[i].performed}` }) : null,
-      vals[i].performed ? h('span', { class: 'seg seg-done', style: `flex-grow:${vals[i].performed}` }) : null) : null),
+      [...CHART_ROLES].reverse().map(([r]) => (vals[i][r] ? h('span', { class: `seg seg-${r}`, style: `flex-grow:${vals[i][r]}` }) : null))) : null),
   });
 }
 
@@ -724,8 +772,6 @@ export function progressChart(entries, targets, { title = 'Towards your targets'
 const graphChoice = new Map();
 // The roles to choose on a graph: supervised and independent apart (since 0.20.26; "Performed" for both before).
 const ROLE_CHOICES = [['all', 'All roles'], ['independent', 'Independent'], ['supervised', 'Supervised'], ['assisting', 'Assisted'], ['observing', 'Observed']];
-// "4 supervised, 5 independent": what used to be "9 performed", in the roles' own words (since 0.20.26).
-const splitPerformed = (v) => `${v.supervised || 0} supervised, ${v.independent || 0} independent`;
 const procChoiceName = (p) => ({ all: 'All procedures', surgery: 'Surgeries', delivery: 'Deliveries' }[p] || (findHeading(p) ? findHeading(p).name : procName(p)));
 
 // rows: cases (entries) or rows of the administrator's table ({ procedure, role, month, n }; core.byMonth takes both).
@@ -733,8 +779,10 @@ const procChoiceName = (p) => ({ all: 'All procedures', surgery: 'Surgeries', de
 // procedures are counted. before: the page's own choices that come first ({ label, value, open }: the administrator's
 // Graphs page, Show and which one). Every choice is a row of one white card "What to show", like the rows under More:
 // the label small and grey, the whole value under it (nothing cut off), "Change" on the right; it scopes every chart
-// under it.
-export function overTime({ key, rows, targets = null, before = [] }) {
+// under it. A choice that is not what the page starts with (changed: true) has its "Change" filled blue, and then a
+// "Reset" at the top right of the card goes back to how the page started (since 0.20.33). onReset: the page puts its own
+// choices back (the administrator's Show) and draws itself again; without it only this part is drawn again.
+export function overTime({ key, rows, targets = null, before = [], onReset = null }) {
   const wrap = h('div', { class: 'over-time' });
   const draw = () => {
     const c = { period: 'last12', procs: [], role: [], ...(graphChoice.get(key) || {}) };
@@ -751,7 +799,7 @@ export function overTime({ key, rows, targets = null, before = [] }) {
     const months = core.chartMonths(period);
     const shown = rows.filter(core.caseFilter(procs, roles));
     const counts = core.byMonth(shown);
-    const vals = months.map((m) => counts[m] || { total: 0, performed: 0, supervised: 0, independent: 0 });
+    const vals = months.map((m) => counts[m] || { total: 0, performed: 0, observing: 0, assisting: 0, supervised: 0, independent: 0 });
     const casesIn = (list) => list.reduce((n, e) => n + (Number.isInteger(e.n) ? e.n : 1), 0);
     const inPeriod = (p) => core.chartMonths(p).reduce((n, m) => n + ((counts[m] && counts[m].total) || 0), 0);
 
@@ -765,22 +813,26 @@ export function overTime({ key, rows, targets = null, before = [] }) {
       ...[...headings, ...used].sort((a, b) => b[1] - a[1] || procChoiceName(a[0]).localeCompare(procChoiceName(b[0])))];
     const byProcs = rows.filter(core.caseFilter(procs, 'all'));
 
+    const reset = () => { graphChoice.delete(key); if (onReset) onReset(); else draw(); };
     const choices = [
       ...before.filter(Boolean),
       // several procedures can be chosen together (since 0.20.32): "Appendicectomy, Caesarean section"
-      { label: 'Procedures', value: procs.length ? procs.map(procChoiceName).join(', ') : 'All procedures', open: () => openMultiSheet('Procedures',
+      { label: 'Procedures', changed: procs.length > 0, value: procs.length ? procs.map(procChoiceName).join(', ') : 'All procedures', open: () => openMultiSheet('Procedures',
         procOptions.map(([p, n]) => ({ id: p, label: procChoiceName(p), n, on: procs.includes(p) })),
         { allLabel: 'All procedures', allN: casesIn(byRole), over: over(), onApply: (ids) => set({ procs: ids }) }) },
       // several roles can be chosen together (since 0.20.31): "Independent, Supervised"
-      { label: 'Role', value: roles.length ? ROLE_CHOICES.filter(([r]) => roles.includes(r)).map(([, label]) => label).join(', ') : 'All roles', open: () => openMultiSheet('Role',
+      { label: 'Role', changed: roles.length > 0, value: roles.length ? ROLE_CHOICES.filter(([r]) => roles.includes(r)).map(([, label]) => label).join(', ') : 'All roles', open: () => openMultiSheet('Role',
         ROLE_CHOICES.filter(([r]) => r !== 'all').map(([r, label]) => ({ id: r, label, n: casesIn(byProcs.filter(core.caseFilter('all', r))), on: roles.includes(r) })),
         { allLabel: 'All roles', allN: casesIn(byProcs), over: over(), onApply: (ids) => set({ role: ids }) }) },
-      { label: 'Period', value: periodName(period), open: () => openFilterSheet('Period',
+      { label: 'Period', changed: period !== 'last12', value: periodName(period), open: () => openFilterSheet('Period',
         periods.map((p) => ({ label: periodName(p), n: inPeriod(p), on: p === period, pick: () => set({ period: p }) })), { over: over() }) },
     ];
-    const setup = (list) => h('div', { class: 'card graph-setup' }, h('h3', { class: 'card-head' }, 'What to show'),
+    const anyChanged = choices.some((x) => x.changed);
+    const setup = (list) => h('div', { class: 'card graph-setup' },
+      h('div', { class: 'graph-setup-head' }, h('h3', { class: 'card-head' }, 'What to show'),
+        anyChanged ? h('button', { class: 'change reset', type: 'button', onclick: reset }, 'Reset') : null),
       h('div', { class: 'facts plain' }, list.map((x) => fact(x.label, x.value,
-        h('button', { class: 'change', type: 'button', 'aria-label': `Change ${x.label.toLowerCase()}`, onclick: x.open }, 'Change')))));
+        h('button', { class: x.changed ? 'change changed' : 'change', type: 'button', 'aria-label': `Change ${x.label.toLowerCase()}`, onclick: x.open }, 'Change')))));
     if (!rows.length) { wrap.replaceChildren(setup(before.filter(Boolean)), h('p', { class: 'muted' }, 'Nothing has been logged yet.')); return; }
 
     // the line of the targets: one candidate's, and only when every procedure is counted (a target is about all of them)
@@ -795,9 +847,11 @@ export function overTime({ key, rows, targets = null, before = [] }) {
     wrap.replaceChildren(...[
       setup(choices),
       headedCard('Cases per month',
-        h('div', { class: 'chart-legend' }, h('span', {}, h('i', { class: 'key key-done' }), 'Independent or supervised'), /* "Performed" until 0.20.25 */ h('span', {}, h('i', { class: 'key key-other' }), 'Observed or assisted')),
+        // a key per role, darkest first (two until 0.20.32: "Independent or supervised", "Observed or assisted")
+        h('div', { class: 'chart-legend' }, CHART_ROLES.map(([r, name]) => h('span', {}, h('i', { class: `key key-${r}` }), name))),
         barChart(months, vals),
-        h('p', { class: 'chart-sum' }, `${period === 'last12' ? 'Last 3 months' : period}: ${cases(sum('total'))}, ${splitPerformed({ supervised: sum('supervised'), independent: sum('independent') })}`)),
+        // every role it has, like a month's numbers on a bar (since 0.20.33; before, only supervised and independent)
+        h('p', { class: 'chart-sum' }, [`${period === 'last12' ? 'Last 3 months' : period}: ${cases(sum('total'))}`, splitRoles(Object.fromEntries(CHART_ROLES.map(([r]) => [r, sum(r)])))].filter(Boolean).join(', '))),
       shares ? headedCard({ title: 'Towards the targets', note: 'Each procedure counts up to its target' },
         lineChart(months, shares),
         h('p', { class: 'chart-sum' }, lastShare === undefined ? 'Not started yet.' : `${pct(lastShare)} of the targets reached${period === 'last12' ? '' : ` by the end of ${period}`}.`)) : null,
@@ -827,15 +881,14 @@ export function headedCard(title, ...body) {
 
 // The tags on the right of a candidate's row (a supervisor's My candidates, an administrator's Overview; since
 // 0.20.14), from left to right: "No new cases in the last 7 months" (when the last case was logged more than 6 months
-// ago, with how many whole months), how much
-// of the targets is reached ("62% of targets", light blue, when there are targets) and, for a supervisor (signing: true), "3 to sign" or
-// "All signed" (an administrator does not sign: no such tag since 0.20.15). disabled: only "Disabled".
-export function candidateTags({ share = null, lastLogged = null, toSign = 0, entries = 0, disabled = false, signing = true }) {
+// ago, with how many whole months) and, for a supervisor (signing: true), "3 to sign" or "All signed" (an administrator
+// does not sign: no such tag since 0.20.15). disabled: only "Disabled". How much of the targets is reached ("62% of
+// targets") was a light blue tag here from 0.20.14 to 0.20.32; since 0.20.33 it is in the row's grey line (ofTargets).
+export function candidateTags({ lastLogged = null, toSign = 0, entries = 0, disabled = false, signing = true }) {
   const tags = disabled ? [h('span', { class: 'tag' }, 'Disabled')] : [
     // first, so it is the leftmost (since 0.20.16)
     // how many whole months since the last case was logged (since 0.20.18; before that "No case in 6 months")
     core.quietSince(lastLogged) ? h('span', { class: 'tag warn' }, `No new cases in the last ${core.monthsSince(lastLogged)} months`) : null,
-    share === null || share === undefined ? null : h('span', { class: 'tag goal' }, `${pct(share)} of targets`),
     !signing ? null : toSign > 0 ? h('span', { class: 'tag warn' }, `${toSign} to sign`) : entries ? h('span', { class: 'tag ok' }, 'All signed') : null,
   ].filter(Boolean);
   return tags.length ? h('span', { class: 's-tags' }, tags) : null;
@@ -908,14 +961,42 @@ export function procedureProgress(entries, events, { note, none, standard = {}, 
 // the standard. An administrator uses it for the standard itself (no standard). Save calls onSave with only what
 // changed ({ procedure: number }); with nothing changed Save just closes.
 export function openTargetsSheet({ title, sub = null, intro, current, standard = null, onSave }) {
+  const form = targetsForm({ current, standard });
+  const save = () => {
+    const changes = form.check();
+    if (!changes) return;
+    closeSheet(); // also with nothing changed: Save then just closes
+    if (Object.keys(changes).length) onSave(changes);
+  };
+  openSheet([
+    h('h3', {}, title),
+    sub ? h('p', { class: 'case-sub targets-name' }, sub) : null,
+    h('p', { class: 'muted' }, intro),
+    form.search,
+    form.list,
+    form.err,
+    h('div', { class: 'sheet-foot' },
+      h('button', { class: 'btn ghost', type: 'button', onclick: closeSheet }, 'Cancel'),
+      h('button', { class: 'btn save', type: 'button', onclick: save }, 'Save')),
+  ]);
+}
+
+// The targets to fill in: a search, a row per procedure with a number, and a line for a mistake. The supervisor's
+// pop-up (openTargetsSheet) and the administrator's Standard targets page (since 0.20.33) use the same one.
+// kept: { values: { id: typed text }, query } to keep what was typed when the page is drawn again (the administrator's
+// page is drawn again on a fresh answer from the server); a pop-up needs none. check() returns { id: number } of what
+// changed from current, or null after showing what is wrong.
+export function targetsForm({ current, standard = null, kept = null }) {
   const err = h('p', { class: 'error', role: 'alert' }, '');
   const fields = new Map();
   const std = standard && Object.keys(standard).length ? standard : null;
   const rows = TARGET_PROCEDURES.map((p) => {
+    const typed = kept && Object.hasOwn(kept.values, p.id) ? kept.values[p.id] : null;
     const input = h('input', {
       type: 'number', inputmode: 'numeric', min: '0', max: String(MAX_TARGET), step: '1', class: 'num', id: `t-${p.id}`,
-      value: current[p.id] ? String(current[p.id]) : '', placeholder: '–',
+      value: typed ?? (current[p.id] ? String(current[p.id]) : ''), placeholder: '–',
     });
+    if (kept) input.addEventListener('input', () => { kept.values[p.id] = input.value; });
     fields.set(p.id, input);
     let note = null;
     if (std) {
@@ -929,38 +1010,31 @@ export function openTargetsSheet({ title, sub = null, intro, current, standard =
     }
     return h('div', { class: 'trow', 'data-name': p.name.toLowerCase() }, h('label', { for: `t-${p.id}` }, p.name), note, input);
   });
-  const search = h('input', { type: 'text', class: 'search', placeholder: 'Find a procedure', 'aria-label': 'Find a procedure', autocomplete: 'off' });
-  search.addEventListener('input', () => {
+  const search = h('input', { type: 'text', class: 'search', placeholder: 'Find a procedure', 'aria-label': 'Find a procedure', autocomplete: 'off', value: kept ? kept.query : '' });
+  const narrow = () => {
     const q = search.value.trim().toLowerCase();
+    if (kept) kept.query = search.value;
     for (const r of rows) r.hidden = !!q && !r.dataset.name.includes(q);
-  });
-  const save = () => {
+  };
+  search.addEventListener('input', narrow);
+  narrow();
+  const check = () => {
     const changes = {};
     for (const [id, input] of fields) {
       const v = input.value.trim();
       const n = v === '' ? 0 : Number(v);
       if (!Number.isInteger(n) || n < 0 || n > MAX_TARGET) {
         err.textContent = `Type a whole number from 0 to ${MAX_TARGET}, or leave it empty.`;
-        search.value = ''; for (const r of rows) r.hidden = false;
+        search.value = ''; narrow();
         input.focus();
-        return;
+        return null;
       }
       if (n !== (current[id] || 0)) changes[id] = n;
     }
-    closeSheet(); // also with nothing changed: Save then just closes
-    if (Object.keys(changes).length) onSave(changes);
+    err.textContent = '';
+    return changes;
   };
-  openSheet([
-    h('h3', {}, title),
-    sub ? h('p', { class: 'case-sub targets-name' }, sub) : null,
-    h('p', { class: 'muted' }, intro),
-    search,
-    h('div', { class: 'tlist' }, rows),
-    err,
-    h('div', { class: 'sheet-foot' },
-      h('button', { class: 'btn ghost', type: 'button', onclick: closeSheet }, 'Cancel'),
-      h('button', { class: 'btn save', type: 'button', onclick: save }, 'Save')),
-  ]);
+  return { search, list: h('div', { class: 'tlist' }, rows), err, check };
 }
 
 // ---- a case in a pop-up --------------------------------------------------------
@@ -1027,7 +1101,7 @@ export function openCase(e, { onDelete = null, onFollowUp = null, roleText = rol
     : null;
   const tab = (id, label) => h('button', {
     class: 'ctab', type: 'button', role: 'tab', 'data-tab': id, 'aria-controls': `case-tab-${id}`, onclick: () => show(id),
-  }, label);
+  }, tabWord(label));
   const tabs = h('div', { class: 'ctabs', role: 'tablist', 'aria-label': 'Details or follow-up' }, tab('details', 'Details'), tab('followup', 'Follow-up'));
   // Delete: a quiet red link at the bottom of the case, under both tabs as it is about the whole case, like "Delete
   // account and data for good" in an account. Only an unsigned case, and only for the student (onDelete). It asks first.
