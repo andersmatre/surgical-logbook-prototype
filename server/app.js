@@ -30,6 +30,7 @@
 //   POST /api/admin/delete      { id } -> { ok, events, assignments }       (erases a disabled account and its data; not your own)
 //   POST /api/admin/assign | unassign   { supervisor, student }
 //   POST /api/admin/entries     { candidate, cursor } -> { events, cursor, has_more, standard_targets }
+//   POST /api/admin/unsign      { candidate, id } -> { ok }                  (removes the signature on one case)
 //   POST /api/admin/standard_targets      -> { targets }
 //   POST /api/admin/set_standard_targets  { targets: { procedure: number } } -> { changed }   (for every student)
 
@@ -41,7 +42,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   openDb, hashPassword, verifyPassword, sha256, normCandidate, validCandidate, validatePassword, validateEvent,
-  insertEvent, isSigned, signEntries, setTargets, standardTargets, currentTargets, targetShare, performedByProcedure, setStandardTargets, InputError, assign, unassign, isAssigned, LookupError,
+  insertEvent, isSigned, signEntries, removeSignature, LIVE_SIGN, setTargets, standardTargets, currentTargets, targetShare, performedByProcedure, setStandardTargets, InputError, assign, unassign, isAssigned, LookupError,
   addUser, resetPassword, setDisabled, revokeSessions, generatePassword, ROLES, listUsers, adminStats, recentAudit,
   renameUser, exportCsv, EXPORT_KINDS, backupTo, databaseId, logAudit, deleteUser,
 } from './lib.js';
@@ -285,7 +286,7 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
         `SELECT s.student AS candidate, u.display_name AS name, s.created_at AS since,
            (SELECT COUNT(*) FROM events e WHERE ${live}) AS entries,
            (SELECT COUNT(*) FROM events e WHERE ${live}
-              AND NOT EXISTS (SELECT 1 FROM events g WHERE g.owner = e.owner AND g.type = 'sign' AND g.target = e.id)) AS unsigned,
+              AND NOT EXISTS (SELECT 1 FROM ${LIVE_SIGN})) AS unsigned,
            (SELECT MAX(received_at) FROM events e WHERE e.owner = s.student AND e.type IN (${STUDENT_TYPES})) AS last_received,
            (SELECT MAX(json_extract(e.payload, '$.entered_on')) FROM events e WHERE ${live}) AS last_logged
          FROM assignments s JOIN users u ON u.candidate = s.student
@@ -481,6 +482,17 @@ export async function createServer({ dbPath = ':memory:', allowedOrigin = '', se
         const t = accountOf(body.candidate);
         if (t.role !== 'student') throw new HttpError(400, 'not_a_student', 'Only candidates have cases.');
         return send(res, 200, { ...eventsPage(t.candidate, cursorOf(body), supervisorView), standard_targets: standardTargets(db) });
+      }
+
+      // "Remove signature" in a case (since 0.20.36): the case is not signed any more. 404 when it has no signature
+      // (removed meanwhile, or no such case).
+      if (action === 'unsign') {
+        const t = accountOf(body.candidate);
+        if (t.role !== 'student') throw new HttpError(400, 'not_a_student', 'Only candidates have cases.');
+        if (!removeSignature(db, a.candidate, t.candidate, body.id, new Date(now()).toISOString())) {
+          throw new HttpError(404, 'not_signed', 'This case has no signature.');
+        }
+        return send(res, 200, { ok: true });
       }
 
       // The standard targets for every student; a supervisor can change them for one student (sup/targets).

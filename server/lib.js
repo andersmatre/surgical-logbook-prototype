@@ -300,6 +300,10 @@ export const isAssigned = (db, supervisor, student) =>
 // ---- overviews for administrators ---------------------------------------------------
 
 const NOT_VOIDED = "NOT EXISTS (SELECT 1 FROM events v WHERE v.owner = e.owner AND v.type = 'void' AND v.target = e.id)";
+// A signature that still stands: a 'sign' event for the entry e that no 'unsign' event (an administrator's "Remove
+// signature", since 0.20.36) has withdrawn. g is the sign event, for the columns that need who signed and when.
+export const LIVE_SIGN = `events g WHERE g.owner = e.owner AND g.type = 'sign' AND g.target = e.id
+  AND NOT EXISTS (SELECT 1 FROM events u WHERE u.owner = g.owner AND u.type = 'unsign' AND u.target = g.id)`;
 
 // Every account with what an administrator needs to see at a glance.
 export function listUsers(db) {
@@ -333,7 +337,7 @@ export function adminStats(db) {
     `SELECT e.owner AS student, json_extract(e.payload, '$.procedure') AS procedure, json_extract(e.payload, '$.role') AS role,
             json_extract(e.payload, '$.performed_on') AS performed_on, json_extract(e.payload, '$.hospital') AS hospital,
             json_extract(e.payload, '$.entered_on') AS entered_on,
-            EXISTS (SELECT 1 FROM events g WHERE g.owner = e.owner AND g.type = 'sign' AND g.target = e.id) AS signed
+            EXISTS (SELECT 1 FROM ${LIVE_SIGN}) AS signed
      FROM events e WHERE e.type = 'entry' AND ${NOT_VOIDED}`,
   ).all();
   const students = db.prepare("SELECT candidate, display_name, disabled FROM users WHERE role = 'student' ORDER BY candidate").all();
@@ -477,8 +481,8 @@ export function exportCsv(db, kind, delimiter = ',', { anonymous = false } = {})
             json_extract(e.payload, '$.performed_on') AS performed_on, json_extract(e.payload, '$.entered_on') AS entered_on,
             json_extract(e.payload, '$.hospital') AS hospital, json_extract(e.payload, '$.procedure') AS procedure,
             json_extract(e.payload, '$.role') AS role, json_extract(e.payload, '$.details') AS details,
-            (SELECT json_extract(g.payload, '$.supervisor') FROM events g WHERE g.owner = e.owner AND g.type = 'sign' AND g.target = e.id LIMIT 1) AS signed_by,
-            (SELECT json_extract(g.payload, '$.ts') FROM events g WHERE g.owner = e.owner AND g.type = 'sign' AND g.target = e.id LIMIT 1) AS signed_at
+            (SELECT json_extract(g.payload, '$.supervisor') FROM ${LIVE_SIGN} ORDER BY g.seq LIMIT 1) AS signed_by,
+            (SELECT json_extract(g.payload, '$.ts') FROM ${LIVE_SIGN} ORDER BY g.seq LIMIT 1) AS signed_at
      FROM events e JOIN users u ON u.candidate = e.owner
      WHERE e.type = 'entry' AND ${NOT_VOIDED}
      ORDER BY performed_on, e.owner, e.id`,
@@ -737,6 +741,7 @@ export function validateEvent(ev, candidate) {
     return { clean: { ...base, target: ev.target, known_on: ev.known_on, answers } };
   }
   if (ev.type === 'sign') return { reason: 'sign_not_allowed' };
+  if (ev.type === 'unsign') return { reason: 'unsign_not_allowed' }; // only an administrator removes a signature (removeSignature)
   if (ev.type === 'target') return { reason: 'target_not_allowed' }; // only a supervisor sets targets (setTargets)
   return { reason: 'unknown type' };
 }
@@ -750,8 +755,20 @@ export function insertEvent(db, owner, ev, receivedAt) {
 const hasEvent = (db, owner, type, target) =>
   !!db.prepare('SELECT 1 FROM events WHERE owner = ? AND type = ? AND target = ?').get(owner, type, target);
 
-// An entry that a supervisor has signed can no longer be deleted by the student.
-export const isSigned = (db, owner, entryId) => hasEvent(db, owner, 'sign', entryId);
+// The signature that stands on an entry: its 'sign' event (the first, if there were ever two), or null. A signature
+// that an administrator removed (an 'unsign' event pointing at the sign event's id) no longer counts.
+export function liveSign(db, owner, entryId) {
+  const row = db.prepare(
+    `SELECT g.payload FROM events g WHERE g.owner = ? AND g.type = 'sign' AND g.target = ?
+       AND NOT EXISTS (SELECT 1 FROM events u WHERE u.owner = g.owner AND u.type = 'unsign' AND u.target = g.id)
+     ORDER BY g.seq LIMIT 1`,
+  ).get(owner, entryId);
+  return row ? JSON.parse(row.payload) : null;
+}
+
+// An entry that a supervisor has signed can no longer be deleted by the student (until an administrator removes the
+// signature).
+export const isSigned = (db, owner, entryId) => !!liveSign(db, owner, entryId);
 
 // A request that cannot be carried out as given (the server turns it into a 400 with this message).
 export class InputError extends Error {}
@@ -878,6 +895,24 @@ export function setStandardTargets(db, actor, targets, nowIso) {
   return changed;
 }
 
+// Removes the signature on one entry, on behalf of an administrator (since 0.20.36): nothing is deleted, an 'unsign'
+// event is added to the student's events, pointing at the sign event (target), with the entry and who removed it.
+// The tablets get it with their next sync, and the case is "Not signed yet" again: a supervisor can sign it again and
+// the student can delete it. Returns the sign event that was withdrawn, or null when the entry has no signature.
+export function removeSignature(db, actor, owner, entryId, nowIso) {
+  if (!idOk(entryId)) return null;
+  db.exec('BEGIN');
+  try {
+    const sign = liveSign(db, owner, entryId);
+    if (sign) {
+      insertEvent(db, owner, { id: crypto.randomUUID(), type: 'unsign', ts: nowIso, target: sign.id, entry: entryId, admin: actor }, nowIso);
+      logAudit(db, actor, 'unsign', owner, sign.supervisor, new Date(nowIso));
+    }
+    db.exec('COMMIT');
+    return sign;
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
 // Signs entries on behalf of a supervisor. The caller has already checked that the
 // supervisor is assigned to `owner`. Returns { signed: [ids], skipped: [{id, reason}] }.
 export function signEntries(db, supervisor, owner, ids, nowIso) {
@@ -893,7 +928,7 @@ export function signEntries(db, supervisor, owner, ids, nowIso) {
         out.skipped.push({ id, reason: 'not found' });
       } else if (hasEvent(db, owner, 'void', id)) {
         out.skipped.push({ id, reason: 'deleted by the candidate' });
-      } else if (hasEvent(db, owner, 'sign', id)) {
+      } else if (isSigned(db, owner, id)) {
         out.skipped.push({ id, reason: 'already signed' });
       } else {
         insertEvent(db, owner, {

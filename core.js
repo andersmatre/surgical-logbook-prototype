@@ -1,7 +1,7 @@
 // core.js — data layer. No DOM access, so it can be tested in Node.
 //
 // Design: an append-only event log in IndexedDB. Entries are never edited or
-// deleted; a "void" or "sign" event is added on top. Current state is derived
+// deleted; a "void", "sign" or "unsign" event is added on top. Current state is derived
 // from the log. This is what makes later server sync conflict-free: sync just
 // means "upload events the server has not seen".
 
@@ -180,7 +180,7 @@ export async function voidEntry(targetId) {
 }
 
 // Signatures are not written here: a supervisor signs on the server, and the signature
-// arrives with the next sync as a 'sign' event.
+// arrives with the next sync as a 'sign' event. An administrator can remove one: an 'unsign' event (since 0.20.36).
 
 // Remove one event from this tablet. Only used when the server refuses an event for good,
 // for example a delete of an entry that a supervisor has signed in the meantime.
@@ -194,16 +194,20 @@ export async function dropEvent(id) {
 
 // ---- derived state --------------------------------------------------------
 
-// Each live entry gets `sign` (or null), `followups` (oldest first) and `outcome`: the follow-up answers
+// Each live entry gets `sign` (the first signature that an 'unsign' event has not withdrawn, or null), `followups` (oldest first) and `outcome`: the follow-up answers
 // merged, a newer answer to the same question replacing an older one, without answers to questions that would no
 // longer be asked (the days until death, after "Died" was changed to "Alive"). A void can also undo a follow-up.
 export function derive(events) {
   const voided = new Set();
+  const withdrawn = new Set(); // sign events an administrator removed
   const signs = new Map();
   const followups = new Map();
   for (const e of events) {
     if (e.type === 'void') voided.add(e.target);
-    if (e.type === 'sign' && !signs.has(e.target)) signs.set(e.target, e);
+    if (e.type === 'unsign') withdrawn.add(e.target);
+  }
+  for (const e of events) {
+    if (e.type === 'sign' && !withdrawn.has(e.id) && !signs.has(e.target)) signs.set(e.target, e);
   }
   for (const e of events) {
     if (e.type !== 'followup' || voided.has(e.id)) continue;
@@ -430,7 +434,7 @@ export const unsyncedCount = (events, sentSet) => events.filter((e) => !sentSet.
 // Only the student's own events are sent again; signatures and targets are made by the server, which would refuse
 // them from a tablet. Which of those the server still has is known once everything has been fetched again
 // (dropServerEventsExcept). Kept in meta ('resync') until then, so an interrupted sync starts over.
-const SERVER_TYPES = new Set(['sign', 'target']);
+const SERVER_TYPES = new Set(['sign', 'unsign', 'target']);
 
 export async function restartSync() {
   const fromServer = (await allEvents()).filter((e) => SERVER_TYPES.has(e.type)).map((e) => e.id);

@@ -503,6 +503,55 @@ test('a signed entry can no longer be deleted by the candidate', async () => {
   } finally { await t.s.close(); }
 });
 
+test('an administrator can remove a signature: an unsign event, the case can be signed or deleted again', async () => {
+  const t = await start();
+  try {
+    const admin = await adminReady(t);
+    const student = await ready(t, 'S001', 'initial-pw-1', 'second-pw-22');
+    const supToken = await supervisorReady(t);
+    const e1 = entry();
+    await t.call('/api/sync', { token: student, body: { events: [e1], cursor: 0 } });
+    await sup(t, supToken, 'assign', { candidate: 'S001' });
+    await sup(t, supToken, 'sign', { candidate: 'S001', ids: [e1.id] });
+    const unsigned = async () => (await sup(t, supToken, 'students')).body.students[0].unsigned;
+    assert.equal(await unsigned(), 0);
+
+    // only an administrator: not the candidate's sync, not a supervisor
+    const forged = { id: '55555555-0000-4000-8000-000000000001', type: 'unsign', ts: new Date().toISOString(), target: e1.id };
+    assert.deepEqual((await t.call('/api/sync', { token: student, body: { events: [forged], cursor: 0 } })).body.rejected, [{ id: forged.id, reason: 'unsign_not_allowed' }]);
+    assert.equal((await adm(t, supToken, 'unsign', { candidate: 'S001', id: e1.id })).status, 403);
+    assert.equal((await adm(t, admin, 'unsign', { candidate: 'SUP-ANNA', id: e1.id })).status, 400, 'only candidates have cases');
+
+    assert.equal((await adm(t, admin, 'unsign', { candidate: 'S001', id: e1.id })).status, 200);
+    const again = await adm(t, admin, 'unsign', { candidate: 'S001', id: e1.id });
+    assert.equal(again.status, 404, 'nothing left to remove');
+    assert.equal(again.body.error, 'not_signed');
+    assert.equal(await unsigned(), 1, 'back on To sign');
+
+    // nothing was deleted: the sign event stays, an unsign event points at it, and the candidate's tablet gets it
+    const pulled = (await t.call('/api/sync', { token: student, body: { events: [], cursor: 0 } })).body.events;
+    const sign = pulled.find((e) => e.type === 'sign');
+    const un = pulled.find((e) => e.type === 'unsign');
+    assert.ok(sign && un);
+    assert.equal(un.target, sign.id);
+    assert.equal(un.entry, e1.id);
+    assert.equal(un.admin, 'ADMIN-ONE');
+    const log = (await adm(t, admin, 'audit')).body.log;
+    assert.ok(log.some((l) => l.actor === 'ADMIN-ONE' && l.action === 'unsign' && l.target === 'S001' && l.detail === 'SUP-ANNA'), 'in Recent changes');
+    const csv = (await raw(t, admin, 'export', { kind: 'entries' })).buf.toString();
+    assert.doesNotMatch(csv.split('\n')[1], /SUP-ANNA/, 'the spreadsheet: not signed');
+
+    // a supervisor can sign it again, and then the candidate cannot delete it
+    assert.equal((await sup(t, supToken, 'sign', { candidate: 'S001', ids: [e1.id] })).body.signed, 1);
+    assert.equal(await unsigned(), 0);
+    const voidIt = { id: '44444444-0000-4000-8000-000000000002', type: 'void', ts: new Date().toISOString(), target: e1.id };
+    assert.deepEqual((await t.call('/api/sync', { token: student, body: { events: [voidIt], cursor: 0 } })).body.rejected, [{ id: voidIt.id, reason: 'signed_locked' }]);
+    // removed once more, the candidate can delete it
+    assert.equal((await adm(t, admin, 'unsign', { candidate: 'S001', id: e1.id })).status, 200);
+    assert.deepEqual((await t.call('/api/sync', { token: student, body: { events: [voidIt], cursor: 0 } })).body.accepted, [voidIt.id]);
+  } finally { await t.s.close(); }
+});
+
 test('supervisors only reach their own candidates; removing a candidate ends the access', async () => {
   const t = await start();
   try {

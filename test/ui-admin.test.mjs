@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { createServer } from '../server/app.js';
-import { addUser, standardTargets, setStandardTargets } from '../server/lib.js';
+import { addUser, standardTargets, setStandardTargets, signEntries } from '../server/lib.js';
 import { TARGET_PROCEDURES } from '../config.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -643,6 +643,46 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   await click(byText('.sheet .btn.danger', 'Log out'), 500);
   assert.ok($('#cand'), 'login screen');
   assert.equal(localStorage.getItem('logbook.session'), null);
+});
+
+test('an administrator removes a signature in the case pop-up (since 0.20.36)', async () => {
+  await studentWithEntries('CC1500', ['cs', 'appendectomy']);
+  const [csId] = server.db.prepare("SELECT id FROM events WHERE owner = 'CC1500' AND type = 'entry' ORDER BY seq").all().map((r) => r.id);
+  signEntries(server.db, { id: 'SUP-ANNA', name: 'Dr Anna Kamara' }, 'CC1500', [csId], '2026-10-25T09:00:00.000Z');
+  $('#cand').value = 'ADMIN-ANDERS';
+  $('#pw').value = 'adm-own-secret-1';
+  await submit($('.setup-form'), 800);
+  await click(byText('.ctab', 'Candidates'));
+  await click(byText('.srow', 'CC1500'), 600);
+  assert.deepEqual($$('#panel .stat').map((e) => [...e.children].map((c) => c.textContent).join(' ')), ['2 cases', '1 signed', '1 to sign']);
+  // not on a case that is not signed
+  await click($$('#panel .entry.tap').find((r) => /Not signed yet/.test(r.textContent)));
+  assert.equal(byText('.sheet button', 'Remove signature'), undefined, 'nothing to remove');
+  await click(byText('.sheet .btn', 'Close'));
+  const signedRow = () => $$('#panel .entry.tap').find((r) => r.querySelector('.tag.ok'));
+  await click(signedRow());
+  assert.match($('.sheet .case-signed').textContent, /Signed by Dr Anna Kamara on 25 Oct/);
+  // asks first; Cancel goes back to the case
+  await click(byText('.sheet button', 'Remove signature'));
+  assert.equal($('.sheet h3').textContent, 'Remove the signature?');
+  assert.match($('.sheet p').textContent, /signed by Dr Anna Kamara on 25 Oct. The case will be "Not signed yet" again/);
+  await click(byText('.sheet .btn', 'Cancel'));
+  assert.ok($('.sheet .case-signed'), 'back in the case');
+  await click(byText('.sheet button', 'Remove signature'));
+  await click(byText('.sheet .btn.danger', 'Remove signature'), 800);
+  assert.match($('#toast').textContent, /Signature removed/);
+  assert.equal($('#overlay .sheet'), null, 'the case closes');
+  assert.equal(signedRow(), undefined, 'the case is not signed any more');
+  assert.deepEqual($$('#panel .stat').map((e) => [...e.children].map((c) => c.textContent).join(' ')), ['2 cases', '0 signed', '2 to sign']);
+  assert.equal(server.db.prepare("SELECT COUNT(*) AS n FROM events WHERE owner = 'CC1500' AND type = 'sign'").get().n, 1, 'the signature is not deleted: an unsign event is added');
+  assert.equal(server.db.prepare("SELECT COUNT(*) AS n FROM events WHERE owner = 'CC1500' AND type = 'unsign'").get().n, 1);
+  await click(byText('#panel .sheet-foot .btn', 'Close'), 300);
+  await click(byText('.tab', 'More'), 500);
+  assert.match(byText('.card', 'Recent changes').textContent, /removed a signature by SUP-ANNA from a case of CC1500/);
+  clean();
+  await click(byText('.btn', 'Log out'), 100);
+  await click(byText('.sheet .btn.danger', 'Log out'), 500);
+  assert.ok($('#cand'), 'login screen');
 });
 
 test('an administrator whose session ended is sent back to login', async () => {

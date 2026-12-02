@@ -621,8 +621,10 @@ export function confirmSheet({ title, text, action, onAction, danger = false, ca
 // the same pop-up the student sees (openCase), only to read. The role is worded about the student ("Operated alone").
 // box: a tick box on the left (a supervisor's To sign); tapping the box ticks, it does not open the case.
 // who: the student's name (or candidate number), first on the grey line of the case pop-up, before the role.
-export function caseRow(e, { box = null, tags = [], who = null } = {}) {
-  const open = () => openCase(e, { roleText: roleDoneBy, who });
+// onUnsign(e, reopen): "Remove signature" in the pop-up of a signed case (an administrator, since 0.20.36); reopen
+// opens the case again (Cancel in the question that follows).
+export function caseRow(e, { box = null, tags = [], who = null, onUnsign = null } = {}) {
+  const open = () => openCase(e, { roleText: roleDoneBy, who, onUnsign: onUnsign ? (x) => onUnsign(x, open) : null });
   return h('li', {
     class: box ? 'entry tap has-box' : 'entry tap', role: 'button', tabindex: '0',
     'aria-label': `Open ${procName(e.procedure)}, ${core.fmtDate(e.performed_on)}`,
@@ -1049,7 +1051,7 @@ export function targetsForm({ current, standard = null, kept = null }) {
 // roleText: how the role is worded (roleDone for the student; a supervisor passes roleDoneBy).
 // tab: the tab to open on ('details', or 'followup' when coming back from the follow-up form).
 // who: for a supervisor or administrator, whose case it is (the student's name), first on the grey line, before the role.
-export function openCase(e, { onDelete = null, onFollowUp = null, roleText = roleDone, tab: firstTab = 'details', who = null } = {}) {
+export function openCase(e, { onDelete = null, onFollowUp = null, onUnsign = null, roleText = roleDone, tab: firstTab = 'details', who = null } = {}) {
   const row = (label, value) => h('div', { class: 'case-row' }, h('span', {}, label), h('span', {}, value));
   // A heading that only repeats the tab's name ("Details", "Follow-up") is left out.
   const part = (title, rows) => (rows.length
@@ -1108,6 +1110,11 @@ export function openCase(e, { onDelete = null, onFollowUp = null, roleText = rol
   const del = e.sign || !onDelete ? null : h('div', { class: 'case-del-row' }, h('button', {
     class: 'link danger case-del', type: 'button', onclick: () => onDelete(e),
   }, 'Delete this case'));
+  // Remove signature: the same quiet red link, only on a signed case, only for an administrator (onUnsign, since
+  // 0.20.36). It asks first.
+  const unsign = e.sign && onUnsign ? h('div', { class: 'case-del-row' }, h('button', {
+    class: 'link danger case-del case-unsign', type: 'button', onclick: () => onUnsign(e),
+  }, 'Remove signature')) : null;
   const show = (id) => {
     const from = lineAt(tabs.querySelector('.ctab.on')); // the blue line slides from there, like on the other tabs
     for (const b of tabs.querySelectorAll('.ctab')) {
@@ -1147,6 +1154,7 @@ export function openCase(e, { onDelete = null, onFollowUp = null, roleText = rol
     caseTab,
     followTab,
     del,
+    unsign,
     h('div', { class: 'sheet-foot' },
       h('button', { class: 'btn ghost', type: 'button', onclick: closeSheet }, 'Close'),
       followBtn),

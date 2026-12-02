@@ -462,6 +462,7 @@ const AUDIT_TEXT = {
   unassign: (e) => `removed ${e.target} from the candidates of ${e.detail}`,
   set_targets: (e) => `changed ${e.detail === '1' ? 'a target' : `${e.detail} targets`} for ${e.target}`,
   set_standard_targets: (e) => `changed ${e.detail === '1' ? 'a standard target' : `${e.detail} standard targets`} for every candidate`,
+  unsign: (e) => `removed a signature${e.detail ? ` by ${e.detail}` : ''} from a case of ${e.target}`,
 };
 
 function auditList() {
@@ -534,7 +535,7 @@ function detailView() {
     cases: () => (d.entries.length
       ? core.byWeek(d.entries).map((w) => [
         h('h3', { class: 'day-head' }, core.fmtWeek(w.week)),
-        h('ul', { class: 'list' }, w.entries.map((e) => caseRow(e, { tags: signTag(e), who: name || d.candidate })))]) // whose case it is, first in its pop-up
+        h('ul', { class: 'list' }, w.entries.map((e) => caseRow(e, { tags: signTag(e), who: name || d.candidate, onUnsign: (x, reopen) => confirmUnsign(d.candidate, x, reopen) })))]) // whose case it is, first in its pop-up; a signed one with "Remove signature"
       : none),
     // the standard for every student, with what a supervisor changed ("Standard: N" where it differs). No "Over
     // time" tab (removed in 0.20.4): the graphs are on the Graphs page.
@@ -550,6 +551,32 @@ function detailView() {
     head: head(tabs, h('div', { class: 'stats' }, stat(d.entries.length, 'cases'), stat(signed, 'signed'), stat(d.entries.length - signed, 'to sign'))),
     body: (pages[ad.detailTab] || pages.cases)(),
   };
+}
+
+// "Remove signature" in a signed case (since 0.20.36): asks first, then the server adds an 'unsign' event. The case is
+// "Not signed yet" again, everywhere after the next sync: a supervisor can sign it again, the candidate can delete it.
+// Listed under Recent changes. Cancel goes back to the case.
+function confirmUnsign(candidate, e, reopen) {
+  const by = e.sign.supervisor_name || e.sign.supervisor;
+  const on = e.sign.ts ? ` on ${core.fmtDate(String(e.sign.ts).slice(0, 10))}` : '';
+  confirmSheet({
+    title: 'Remove the signature?',
+    text: `${procName(e.procedure)}, ${core.fmtDate(e.performed_on)}, signed by ${by}${on}. The case will be "Not signed yet" again: a supervisor can sign it again, and the candidate can delete it.`,
+    action: 'Remove signature', danger: true, cancel: reopen,
+    onAction: async () => {
+      try {
+        const r = await call((t) => api.adminUnsign(t, candidate, e.id));
+        if (r === ENDED) return;
+        closeSheet();
+        toast('Signature removed');
+      } catch (err) {
+        closeSheet();
+        toast('Could not remove the signature', { sub: err.message });
+      }
+      loadDetail(candidate, { quiet: true }); // the case "Not signed yet", the numbers at the top
+      loadAll({ quiet: true }); // the Overview's numbers, and Recent changes
+    },
+  });
 }
 
 // ---- Users ---------------------------------------------------------------------------------

@@ -7,6 +7,17 @@ test.beforeEach(async () => { await core.wipeAll(); });
 
 const base = { student: 'S01', hospital: 'Masanga Hospital' };
 
+test('a signature an administrator removed no longer counts; a new one does', () => {
+  const ts = '2026-11-01T10:00:00.000Z';
+  const e = { id: 'eeeeeeee-0000-4000-8000-000000000001', type: 'entry', ts, procedure: 'cs', role: 'supervised', performed_on: '2026-11-01', entered_on: '2026-11-01' };
+  const s1 = { id: 'aaaaaaaa-0000-4000-8000-000000000001', type: 'sign', ts, target: e.id, supervisor: 'SUP-ANNA', supervisor_name: 'Dr Anna' };
+  const un = { id: 'bbbbbbbb-0000-4000-8000-000000000001', type: 'unsign', ts, target: s1.id, entry: e.id, admin: 'ADMIN-ONE' };
+  const s2 = { id: 'aaaaaaaa-0000-4000-8000-000000000002', type: 'sign', ts, target: e.id, supervisor: 'SUP-BEN', supervisor_name: 'Dr Ben' };
+  assert.equal(core.derive([e, s1])[0].sign.supervisor, 'SUP-ANNA');
+  assert.equal(core.derive([e, s1, un])[0].sign, null, 'removed: not signed');
+  assert.equal(core.derive([e, s1, un, s2])[0].sign.supervisor, 'SUP-BEN', 'signed again');
+});
+
 test('logging, voiding and signing derive the right state', async () => {
   const a = await core.logEntry({ ...base, procedure: 'cs', role: 'independent' });
   const b = await core.logEntry({ ...base, procedure: 'cs', role: 'observing' });
