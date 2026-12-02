@@ -476,6 +476,19 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.equal($$('.entry').length, 1);
   assert.match(byText('.filter', 'Procedure').textContent, /Scrotal hydrocele/);
   await click(byText('.shown button', 'Show all'));
+  // one hospital (since 0.20.34): only the hospitals with cases, each with how many
+  await click(byText('.filter', 'Hospital'));
+  const opts = $$('.sheet .opt');
+  assert.match(opts[0].textContent, /^All hospitals3$/, '"All hospitals" first, with every case');
+  assert.ok(opts.length >= 2, 'then each hospital with a case');
+  const hosp = opts[1].querySelector('.opt-text').textContent;
+  const count = Number(opts[1].textContent.slice(hosp.length));
+  await click(opts[1]);
+  assert.equal($$('.entry').length, count, 'only the cases at that hospital');
+  assert.match(byText('.filter', 'Hospital').textContent, new RegExp(hosp));
+  assert.ok(byText('.filter', 'Hospital').classList.contains('on'));
+  await click(byText('.shown button', 'Show all'));
+  assert.equal($$('.entry').length, 3);
 });
 
 test('logging out with unsent entries warns and offers to lose them', async () => {

@@ -384,7 +384,7 @@ function logTab() {
     // no heading: the open tab at the top (New case) is the page's name
     headedCard('Operations', list(LOG_OPERATIONS)),
     headedCard('Deliveries', list(LOG_DELIVERIES)),
-    h('button', { class: 'btn ghost wide log-more', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Click here to find another operation'));
+    h('button', { class: 'btn ghost wide log-more go', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Click here to find another operation'));
 }
 
 // The kinds under a heading (Hernia, Laparotomy, Amputation), looking like a part of the New case tab: the pop-up is the
@@ -807,16 +807,17 @@ function historyTab() {
     return h('section', {}, h('p', { class: 'muted' }, 'No cases yet. Add your first case on the New case tab.'));
   }
   const f = historyFilter;
-  const shown = state.entries.filter((e) => (!f.procedure || e.procedure === f.procedure) && (!f.role || e.role === f.role));
-  const filtered = f.procedure || f.role;
+  const shown = state.entries.filter((e) => historyMatch(e));
+  const filtered = f.procedure || f.role || f.hospital;
   return h('section', {},
-    h('div', { class: 'filters' },
+    h('div', { class: 'filters three' },
       filterButton('Procedure', f.procedure ? procName(f.procedure) : 'All', !!f.procedure, openProcedureFilter),
-      filterButton('Role', f.role ? roleDone(f.role, f.procedure) : 'All', !!f.role, openRoleFilter)),
+      filterButton('Role', f.role ? roleDone(f.role, f.procedure) : 'All', !!f.role, openRoleFilter),
+      filterButton('Hospital', f.hospital || 'All', !!f.hospital, openHospitalFilter)),
     filtered
       ? h('div', { class: 'shown' },
         h('span', {}, `Showing ${shown.length} of ${state.entries.length}`),
-        h('button', { class: 'change', type: 'button', onclick: () => setHistoryFilter({ procedure: null, role: null }) }, 'Show all'))
+        h('button', { class: 'change', type: 'button', onclick: () => setHistoryFilter({ procedure: null, role: null, hospital: null }) }, 'Show all'))
       : null,
     // A small heading per week it was done ("This week", "Last week", "2 – 8 Nov"), so a long history is easy to scan.
     shown.length
@@ -826,9 +827,17 @@ function historyTab() {
       : h('p', { class: 'muted' }, 'No cases match. Tap "Show all" to see everything.'));
 }
 
-// "Show only" in History: one procedure and/or one role. Kept while the app is open, so it survives a sync or a
-// visit to another tab; it is cleared when the student logs out.
-let historyFilter = { procedure: null, role: null };
+// "Show only" in History: one procedure, one role and/or one hospital (the hospital since 0.20.34). Kept while the app
+// is open, so it survives a sync or a visit to another tab; it is cleared when the student logs out.
+let historyFilter = { procedure: null, role: null, hospital: null };
+
+// Whether a case is shown by the filters; skip: one filter to leave out (a filter's own pop-up counts with the others only).
+const historyMatch = (e, skip = null) => {
+  const f = historyFilter;
+  return (skip === 'procedure' || !f.procedure || e.procedure === f.procedure)
+    && (skip === 'role' || !f.role || e.role === f.role)
+    && (skip === 'hospital' || !f.hospital || e.hospital === f.hospital);
+};
 
 function setHistoryFilter(change) {
   historyFilter = { ...historyFilter, ...change };
@@ -839,7 +848,7 @@ function setHistoryFilter(change) {
 // The buttons and the pop-up are filterButton and openFilterSheet in ui.js (an administrator's Users has one too).
 // The counts take the other filter into account.
 function openProcedureFilter() {
-  const base = state.entries.filter((e) => !historyFilter.role || e.role === historyFilter.role);
+  const base = state.entries.filter((e) => historyMatch(e, 'procedure'));
   const n = (id) => base.filter((e) => e.procedure === id).length;
   // Only procedures the student has logged, in the same order as on the Log tab.
   const ids = ALL_PROCEDURES.map((p) => p.id).filter((id) => n(id) || id === historyFilter.procedure);
@@ -850,12 +859,25 @@ function openProcedureFilter() {
 }
 
 function openRoleFilter() {
-  const base = state.entries.filter((e) => !historyFilter.procedure || e.procedure === historyFilter.procedure);
+  const base = state.entries.filter((e) => historyMatch(e, 'role'));
   const n = (id) => base.filter((e) => e.role === id).length;
   openFilterSheet('Show only this role', [
     { label: 'All roles', n: base.length, on: !historyFilter.role, pick: () => setHistoryFilter({ role: null }) },
     ...rolesFor(historyFilter.procedure).map((r) => ({ label: r.done, n: n(r.id), on: historyFilter.role === r.id, pick: () => setHistoryFilter({ role: r.id }) })),
   ]);
+}
+
+// Only the hospitals the candidate has logged cases at, the most cases first (since 0.20.34).
+function openHospitalFilter() {
+  const base = state.entries.filter((e) => historyMatch(e, 'hospital'));
+  const n = (name) => base.filter((e) => e.hospital === name).length;
+  const names = [...new Set(state.entries.map((e) => e.hospital).filter(Boolean))]
+    .filter((name) => n(name) || name === historyFilter.hospital)
+    .sort((a, b) => n(b) - n(a) || a.localeCompare(b));
+  openFilterSheet('Show only this hospital', [
+    { label: 'All hospitals', n: base.length, on: !historyFilter.hospital, pick: () => setHistoryFilter({ hospital: null }) },
+    ...names.map((name) => ({ label: name, n: n(name), on: historyFilter.hospital === name, pick: () => setHistoryFilter({ hospital: name }) })),
+  ], { tall: names.length > 6 });
 }
 
 // What a student can do in the case pop-up (openCase in ui.js): delete an unsigned case, add or update the follow-up.
@@ -1015,7 +1037,7 @@ async function doLogout() {
   writeSession(null);
   state.sessionNote = '';
   state.tab = 'log';
-  historyFilter = { procedure: null, role: null };
+  historyFilter = { procedure: null, role: null, hospital: null };
   await refresh();
 }
 

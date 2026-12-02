@@ -205,7 +205,8 @@ function studentsView() {
     const input = h('input', { type: 'search', placeholder: 'Search name or candidate number', class: 'search', value: sv.myQuery, autocapitalize: 'characters', autocomplete: 'off' });
     const box = h('div', {});
     const row = (s) => h('li', {},
-      h('button', { class: 'srow', onclick: () => { sv.detailTab = 'sign'; loadDetail(s.candidate); } },
+      // the small arrow at the right edge (.srow.go, since 0.20.34): the row opens the candidate, like an administrator's Overview
+      h('button', { class: 'srow go', onclick: () => { sv.detailTab = 'sign'; loadDetail(s.candidate); } },
         h('span', { class: 'srow-main' },
           accountLines(s.candidate, s.name),
           h('span', { class: 'muted small' }, lastLogged(s, { share: true }))),

@@ -667,7 +667,7 @@ function standardView() {
 function userRow(u) {
   const meta = [ROLE_NAME[u.role], `last login ${u.last_login_at ? timeAgo(u.last_login_at) : 'never'}`, u.role === 'student' ? cases(u.entries) : null].filter(Boolean).join(' · ');
   // laid out like the rows on Overview and a supervisor's My candidates: the name, the id under it, then a grey line;
-  // on the right the tag, then a cog (since 0.20.29; thin and grey since 0.20.33), like the "+" and ">" on New case:
+  // on the right the tag, then a cog (since 0.20.29; thin since 0.20.33), like the "+" and ">" on New case:
   // the row opens the account's settings
   return h('li', {},
     h('button', { class: 'srow', onclick: () => openUser(u.id) },
@@ -679,7 +679,7 @@ function userRow(u) {
         cogIcon())));
 }
 
-// A cog drawn in SVG (no icon file), thin and grey like the "+" and ">" on New case (.srow-cog). The shape is Feather's
+// A cog drawn in SVG (no icon file), thin like the "+" and ">" on New case (.srow-cog, in --icon). The shape is Feather's
 // "settings" icon (MIT licence, feathericons.com).
 function cogIcon() {
   const ns = 'http://www.w3.org/2000/svg';
