@@ -12,6 +12,7 @@ Status as reported by the product owner on 2026-10-28. It was not checked by the
 | Host | Fly.io, option A below, set up with the settings in `fly.toml` |
 | Address | `https://capacare-logbook.fly.dev` (candidates install the app from here; changing it means reinstalling on every tablet) |
 | Setup | App `capacare-logbook`, region Stockholm (`arn`), one 512 MB machine, one volume `logbook_data` mounted at `/data` |
+| Encryption | **Checked on 2026-12-02** with `fly volumes list -a capacare-logbook`: the volume `logbook_data` is encrypted at rest (`ENCRYPTED true`, Fly's default). The traffic is HTTPS only (`force_https` in `fly.toml`). The app does not encrypt the database itself, and the backups an administrator downloads are not encrypted: keep them somewhere safe. |
 | Works in | Chrome on a Windows PC and on an iPhone |
 | Not yet tried | A Samsung tablet (installing from the home screen, offline use, speed), supervisors on a second device |
 | Database | **Started again empty on 2026-11-23**, before the real test: the test accounts and their cases were removed (the old file was moved aside, the server restarted and created `ADMIN-ANDERS` from `ADMIN_ID` and `ADMIN_PASSWORD`). The old test data was then deleted, also the backup copies; it was only made-up data. Fly's own volume snapshots may still hold it until they expire. |
