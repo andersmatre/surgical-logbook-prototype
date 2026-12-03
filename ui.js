@@ -715,9 +715,23 @@ function chartFrame({ months, ticks, fmt = String, label, content = () => null, 
     tip.className = `chart-tip${i < 2 ? ' start' : i > months.length - 3 ? ' end' : ''}`; // not cut off at the edges
   };
   const hide = () => { tip.hidden = true; };
+  // A mouse shows the box while it is over a column; the keyboard while a column has the focus. A finger (or pen)
+  // taps it on and, tapping the same column again, off (since 0.20.40; before, it stayed until the page was left);
+  // tapping another column moves it there. via: how the column being pressed was reached (null: the keyboard).
+  let via = null;
   const cols = months.map((m, i) => h('button', {
     class: 'chart-col', type: 'button', 'aria-label': label(i),
-    onpointerenter: () => show(i), onpointerleave: hide, onfocus: () => show(i), onblur: hide, onclick: () => show(i),
+    onpointerdown: (ev) => { via = ev.pointerType || 'mouse'; },
+    onpointerenter: (ev) => { if (ev.pointerType === 'mouse') show(i); },
+    onpointerleave: (ev) => { if (ev.pointerType === 'mouse') hide(); },
+    onfocus: () => { if (!via) show(i); },
+    onblur: () => { via = null; hide(); },
+    onclick: () => {
+      const finger = via && via !== 'mouse';
+      via = null;
+      if (finger && !tip.hidden && tip.textContent === label(i)) hide();
+      else show(i);
+    },
   }, content(i)));
   return h('div', { class: 'chart' },
     h('div', { class: 'chart-plot' },

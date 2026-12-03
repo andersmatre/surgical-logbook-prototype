@@ -346,6 +346,26 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   assert.equal($('.goal-count').textContent, '1 of 30 target cases done');
   assert.equal($('.card-head-note').textContent, 'Only supervised or independent cases count towards your targets', 'the rule under the heading');
   assert.equal($$('.page .chart-col').length, 12, 'the last 12 months');
+  { // a finger taps a month's box on and, on the same month again, off (since 0.20.40); another month moves it
+    const [a, b] = $$('.page .chart-col').slice(-2);
+    const tapCol = (col) => {
+      const down = new window.Event('pointerdown', { bubbles: true });
+      Object.defineProperty(down, 'pointerType', { value: 'touch' });
+      col.dispatchEvent(down);
+      col.click();
+    };
+    const tipText = () => ($('.page .chart-tip').hidden ? null : $('.page .chart-tip').textContent);
+    tapCol(a);
+    assert.equal(tipText(), a.getAttribute('aria-label'), 'a tap shows the month');
+    tapCol(b);
+    assert.equal(tipText(), b.getAttribute('aria-label'), 'a tap on another month moves the box there');
+    tapCol(b);
+    assert.equal(tipText(), null, 'a tap on the same month again hides it');
+    tapCol(b);
+    assert.equal(tipText(), b.getAttribute('aria-label'), 'and shows it again');
+    b.click(); // the keyboard (Enter) or a mouse: it stays
+    assert.equal(tipText(), b.getAttribute('aria-label'));
+  }
   assert.match($('.page').textContent, /Set by CapaCare or your supervisor/);
   assert.deepEqual(ptiles(), ['Caesarean section1 / 30', 'Appendicectomy', 'Scrotal hydrocele'], 'the one with a target on top; the others under it, without it');
   assert.match($('.ptile').textContent, /Observed 0 · Assisted 0/);
