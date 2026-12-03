@@ -145,14 +145,12 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
    dragged and springs back, like the long ones; without it a phone treats the page as fixed and the app feels
    frozen. With a mouse it is left out, so a short page does not scroll 1 px with the wheel. */
 .shell { position: fixed; inset: 0; display: flex; flex-direction: column; }
-/* On a wide screen a little wider than the page's content under it (960 px at most, 8 px from the screen's edges), so
-   it reads as a header, with round bottom corners. On a phone or a tablet held upright it fills the whole width,
-   square, with no line down its sides (since 0.20.37; as wide as the content, also on a phone, in 0.20.35-36) */
-.top-bar { flex: none; z-index: 10; width: calc(100% - 16px); max-width: 960px; margin: 0 auto; }
-@media (max-width: 600px), (orientation: portrait) and (max-width: 1100px) {
-  .top-bar { width: 100%; max-width: none; }
-  .top-bar > .nav { border-left: 0; border-right: 0; border-radius: 0; }
-}
+/* The whole width of the screen, square, with no line down its sides, until the screen is wider than 960 px; from
+   there it stays 960 px in the middle, a little wider than the page's content (928 px), so it reads as a header, with
+   round bottom corners. It never jumps in width while the screen grows (since 0.20.38; in 0.20.37 a jump at 600 px,
+   in 0.20.35-36 as wide as the content, also on a phone) */
+.top-bar { flex: none; z-index: 10; width: 100%; max-width: 960px; margin: 0 auto; }
+@media (max-width: 960px) { .top-bar > .nav { border-left: 0; border-right: 0; border-radius: 0; } }
 /* scrollbar-gutter: the room for a scrollbar (on a PC with a mouse) is always kept, on both sides so the page stays
    in the middle under the header. Otherwise the page jumps sideways when it gets long enough for a scrollbar, for
    example when the hospital menu opens. Phones and tablets have scrollbars that take no room, so nothing changes there. */
@@ -381,7 +379,7 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .pick { align-self: stretch; display: flex; align-items: center; padding: 0 4px 0 14px; cursor: pointer; }
 /* The bar at the bottom of the screen (appShell in ui.js: To sign on a supervisor's student page, an administrator's
    Download data): white with a thin line on top, as wide as the page's content (928 px at most, in the middle; the
-   bar at the top is a little wider, or the whole width on a phone); the page scrolls above it. Inside, 16 px on each side, like the header, so on a wide screen the buttons line
+   bar at the top is a little wider: the whole width up to 960 px); the page scrolls above it. Inside, 16 px on each side, like the header, so on a wide screen the buttons line
    up with the page under the header. */
 /* round top corners like a card's, with the thin line down its sides too, like the tabs at the top have at the bottom (since
    0.20.33). The buttons sit 16 px in from every edge, more than the corners' 14 px, so a corner never cuts into them. */
