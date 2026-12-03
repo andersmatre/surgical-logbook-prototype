@@ -425,26 +425,43 @@ function lineAt(tab) {
   let left = 0;
   let top = 0;
   for (let n = word; n && n !== tab.parentNode; n = n.offsetParent) { left += n.offsetLeft; top += n.offsetTop; }
-  return { left, top: top + word.offsetHeight - 3, width: word.offsetWidth };
+  const box = { left: tab.offsetLeft, top: tab.offsetTop, width: tab.offsetWidth, height: tab.offsetHeight }; // the whole tab: its light blue slides too
+  return { left, top: top + word.offsetHeight - 3, width: word.offsetWidth, box };
 }
 
 // The blue line slides from where it was (from: lineAt of the tab that was open) to the tab now open, quickly; the
 // new tab's own line is hidden meanwhile (.sliding). Tabs differ in width, so it moves and changes width together.
 // Nothing for people who ask for less motion, or where the browser cannot animate.
 // elapsed: how far into the slide it starts (ms), when it goes on after the screen was drawn again (appShell).
+// TRY-OUT (0.20.39): the open tab's light blue background slides along with the line (a .tab-bg behind the words,
+// while the new tab's own background waits, .sliding in style.css). Set to false to slide only the line, as before.
+const SLIDE_TAB_BACKGROUND = true;
 const SLIDE_MS = 180;
 function slideLine(row, from, to, elapsed = 0) {
   const end = lineAt(to);
   if (!from || !end || !end.width || typeof row.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   if (from.left === end.left && from.top === end.top && from.width === end.width) return;
-  row.querySelector(':scope > .tab-line')?.remove();
+  row.querySelectorAll(':scope > .tab-line, :scope > .tab-bg').forEach((n) => n.remove());
   const bar = h('span', { class: 'tab-line', 'aria-hidden': 'true' });
   row.append(bar);
+  const bg = SLIDE_TAB_BACKGROUND && from.box && end.box ? h('span', { class: 'tab-bg', 'aria-hidden': 'true' }) : null;
+  if (bg) row.prepend(bg);
   row.classList.add('sliding');
-  const anim = bar.animate([{ left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px` }, { left: `${end.left}px`, top: `${end.top}px`, width: `${end.width}px` }],
-    { duration: SLIDE_MS, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' });
-  if (elapsed > 0) anim.currentTime = elapsed;
-  const done = () => { if (bar.isConnected) { bar.remove(); row.classList.remove('sliding'); } };
+  if (bg) row.classList.add('sliding-bg');
+  // Each piece is put where it ends and slides there from where it was with transform only (moved and stretched from
+  // its top left corner), which the browser runs on its own: smooth also while it draws a whole new page under the
+  // tabs at the top (since 0.20.39; left and width were animated before, which stuttered there).
+  const how = { duration: SLIDE_MS, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' };
+  const place = (el, b) => Object.assign(el.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, ...(b.height ? { height: `${b.height}px` } : {}) });
+  const slide = (el, a, b) => el.animate([
+    { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${b.height ? a.height / b.height : 1})` },
+    { transform: 'none' }], how);
+  place(bar, end);
+  const anim = slide(bar, from, end);
+  if (bg) place(bg, end.box);
+  const bgAnim = bg ? slide(bg, from.box, end.box) : null;
+  if (elapsed > 0) { anim.currentTime = elapsed; if (bgAnim) bgAnim.currentTime = elapsed; }
+  const done = () => { if (bar.isConnected) { bar.remove(); bg?.remove(); row.classList.remove('sliding', 'sliding-bg'); } };
   anim.onfinish = done;
   anim.oncancel = done;
 }

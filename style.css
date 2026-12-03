@@ -14,8 +14,8 @@
   --danger: #A32D2D; --danger-bg: #FCEBEB;
   --danger-hover: #8E2626; --danger-press: #761E1E;
   --radius: 14px; /* every button has these corners (Cancel, Change, the sync status, a choice ...), only the small round icon buttons (back arrow, ?, ×) are circles */
-  --outline: 1.5px;
-  --field-line: #a9a69b; /* the grey outline of a field to type in (a number, a search, a password): darker than --line, so it does not disappear on a white card */ /* the border of every outlined button (Cancel, Close, Change, the back arrow, the filters ...); solid buttons have none */
+  --outline: 1.5px; /* the border of every outlined button (Cancel, Close, Change, the back arrow, the filters ...) and of a field to type in; solid buttons have none */
+  --field-line: var(--main); /* the outline of a field to type in (a number, a search, a password) and of a tick box: blue like every outlined button, since they can be tapped too (since 0.20.39; a darker grey, #a9a69b, before); thicker while being typed in */
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -378,12 +378,13 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .entry.tap.has-box { padding-left: 0; }
 .pick { align-self: stretch; display: flex; align-items: center; padding: 0 4px 0 14px; cursor: pointer; }
 /* The bar at the bottom of the screen (appShell in ui.js: To sign on a supervisor's student page, an administrator's
-   Download data): white with a thin line on top, as wide as the page's content (928 px at most, in the middle; the
-   bar at the top is a little wider: the whole width up to 960 px); the page scrolls above it. Inside, 16 px on each side, like the header, so on a wide screen the buttons line
-   up with the page under the header. */
-/* round top corners like a card's, with the thin line down its sides too, like the tabs at the top have at the bottom (since
-   0.20.33). The buttons sit 16 px in from every edge, more than the corners' 14 px, so a corner never cuts into them. */
-.bottom-bar { flex: none; width: calc(100% - 32px); max-width: 928px; margin: 0 auto; /* as wide as the page's content (since 0.20.35) */ background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+   Download data): white with a thin line on top; the page scrolls above it. As wide as the bar at the top (since
+   0.20.39; as wide as the page's content in 0.20.35-38): the whole width of the screen, square, with no line down its
+   sides, until the screen is wider than 960 px; from there 960 px in the middle with round top corners and the thin
+   line down its sides, like a card. Inside, 16 px on each side, so the buttons line up with the page above it; more
+   than the corners' 14 px, so a corner never cuts into them. */
+.bottom-bar { flex: none; width: 100%; max-width: 960px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+@media (max-width: 960px) { .bottom-bar { border-left: 0; border-right: 0; border-radius: 0; } }
 .bottom-bar-in { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .sign-bar { display: flex; gap: 10px; }
 .shell:has(> .bottom-bar) > .main > .page { padding-bottom: 16px; } /* the card of cases: as far from the bar as from the page's sides */
@@ -544,8 +545,15 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 /* since 0.20.33 round at all four corners like a card (0.20.28 to 0.20.32 only at the top): the blue line is under the
    word now, away from the edge, so the corners no longer cut it off */
 .ctabs { position: relative; display: flex; margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.tab-line { position: absolute; height: 3px; border-radius: 2px; background: var(--main); pointer-events: none; }
+.tab-line { position: absolute; height: 3px; border-radius: 2px; background: var(--main); pointer-events: none; transform-origin: 0 0; }
 .sliding > .on > .tab-word::after { visibility: hidden; } /* a row of tabs or the tabs at the top, while the line slides */
+/* TRY-OUT (0.20.39): the open tab's light blue slides along with the line (SLIDE_TAB_BACKGROUND in ui.js): a .tab-bg
+   behind the tabs' words, while the new tab's own background waits; the line stays on top */
+.tab-bg { position: absolute; z-index: 0; background: var(--main-light); pointer-events: none; transform-origin: 0 0; }
+.sliding-bg > .tab, .sliding-bg > .ctab { position: relative; z-index: 1; }
+.sliding-bg > .on { background: none; }
+.tab.on { transition: none; } /* its light blue is there at once when the slide ends: no fade-in, which blinked */
+.sliding-bg > .tab-line { z-index: 2; }
 /* The case pop-up: the tabs, with a line under them. "Delete this case" is a quiet red link at the bottom of the case
    (.case-del-row, only for a student's unsigned case). */
 .case-tabbar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
@@ -560,7 +568,7 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
    tab has several (Mother, Baby, Operation ...). */
 .case-part { background: var(--bg); border-radius: var(--radius); padding: 10px 16px; margin-top: 12px; }
 .case-part h4 { margin: 4px 0 2px; } /* size and colour: .card-head */
-.case-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid #e4e1d8; }
+.case-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid #efede6; }
 .case-row > span:first-child { color: var(--muted); } /* the question plain and grey, the answer is what stands out */
 .case-row > span:last-child { overflow-wrap: anywhere; text-align: right; } /* the answer against the right edge of the card */
 .case-row:last-child { border-bottom: 0; }
@@ -817,18 +825,30 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
 .card.headed > .card-head + p, .card.headed > .card-head-row + p { padding-top: 12px; } /* "No targets yet", "Loading…": not right on the line */
 .card.headed > .card-head + .search { margin-top: 12px; } /* Add students: the search under the line */
 .qcard > .qsection, .qsection-wrap { margin: 0 -16px 14px; padding: 0 16px 10px; border-bottom: 1px solid #efede6; } /* "Your role", "Mother" (with its "?") */
+/* TRY-OUT (0.20.39): less blue. The heading of every part (cards, the parts of a pop-up) and the big numbers in the
+   tiles (cases, candidates ...) in the near-black of the names, the headings a little bolder, not blue: blue is kept
+   for the bar at the top and for what can be tapped (buttons, arrows, the open tab), so it means "tap here". Tried
+   first: bands of colour behind the heading, a thick blue line under it, the heading above the card, and the page's
+   grey a step darker (#EFEDE7). Delete this block (and the one about the line, further down) to go back to blue. */
+.card-head, .qsection, .case-part h4, .advanced h3 { color: var(--name); font-weight: 600; }
+.stat strong { color: var(--name); }
 .case-part h4 { margin: 4px -16px 2px; padding: 0 16px 10px; border-bottom: 1px solid #efede6; } /* the case pop-up: Baby, Operation */
 .advanced h3 { margin: 28px -16px 4px; padding: 0 16px 10px; border-bottom: 1px solid #efede6; } /* inside Advanced: Data on this device, About */
+/* TRY-OUT (0.20.39), with the less blue headings above: the thin line under each heading darker, as dark as the cards' edge (--line; #efede6
+   before), so the heading is set off more clearly. Delete with that block. */
+.card > .card-head:first-child, .card > .card-head-row:first-child, .card.headed > .card-head, .card.headed > .card-head-row,
+.qcard > .qsection, .qsection-wrap, .case-part h4, .advanced h3 { border-bottom-color: var(--line); }
 
 /* ---- Fields to type in (since 0.17.8) ---------------------------------------------------------------------------
-   The same family as the buttons (the same outline thickness, --outline, and the same corners, --radius), but grey,
-   not blue: a blue outline means "tap to choose", and a field is for typing. While one is being typed in, its outline
-   turns blue (a little thicker), so it is clear where the typing goes; a number that is not allowed is red. Every field:
+   The same family as the buttons (the same outline thickness, --outline, and the same corners, --radius), and blue
+   like them, since they can be tapped too (since 0.20.39; grey from 0.17.8), except a search, which is grey. While one
+   is being typed in, its outline is a little thicker, so it is clear where the typing goes; a number that is not allowed is red. Every field:
    the numbers in the new case pop-up and the follow-up, a supervisor's targets, the searches, login and passwords,
    names, the date field and an administrator's lists of ids. */
 .num, .search, .dinput, textarea, input[type=text], input[type=password], .setup-form input[type=password] {
   border: var(--outline) solid var(--field-line); border-radius: var(--radius);
 }
+input.search { border-color: var(--line); } /* a search: the grey of the cards' edges (since 0.20.39); blue while being typed in */
 .num:focus, .search:focus, .dinput:focus, textarea:focus, input[type=text]:focus, input[type=password]:focus, .setup-form input[type=password]:focus {
   border-color: var(--main); box-shadow: 0 0 0 1px var(--main); outline: none;
 }
