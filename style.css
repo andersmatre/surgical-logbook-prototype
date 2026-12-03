@@ -838,6 +838,37 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
    before), so the heading is set off more clearly. Delete with that block. */
 .card > .card-head:first-child, .card > .card-head-row:first-child, .card.headed > .card-head, .card.headed > .card-head-row,
 .qcard > .qsection, .qsection-wrap, .case-part h4, .advanced h3 { border-bottom-color: var(--line); }
+/* TRY-OUT (0.20.41): a fine, dense cross-hatch behind the heading of a card, and of each part of the new case pop-up
+   and the follow-up form ("Your role", "Mother" ...), across the top of the card down to the line under it, so the
+   heading is set apart from the rows. Drawn pixel by pixel in a 4 x 4 px tile (--head-hatch, a small SVG: the two
+   diagonals, one pixel each, crossing between pixels so no pixel is darker), so every line is exactly 1 px; tilted
+   gradients put some lines on 1 px and smeared others over 2 (4 px apart at 45 degrees is 5.66 px across). The
+   colour is in the SVG: fill-opacity .05 of black. Tried too: lines one way (////), a wider cross-hatch (9 px apart,
+   also fading in from the right), a grid of squares (12, 8 and 4 px), fine dots, very faint warm (#FAF9F6) and cool
+   (#F3F5F8) greys, a light grey fading to white. Delete this block to go back to a plain white heading. */
+:root { --head-hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM0 3h1v1H0z' fill='%23000' fill-opacity='.05'/%3E%3C/svg%3E") left top / 4px 4px repeat; }
+.card:not(.headed) > .card-head:first-child, .card:not(.headed) > .card-head-row:first-child {
+  margin: -16px -16px 12px; padding: 12px 16px 10px; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+.card.headed > .card-head, .card.headed > .card-head-row { padding: 12px 16px 10px; }
+.card > .card-head:first-child, .card > .card-head-row:first-child, .card.headed > .card-head, .card.headed > .card-head-row { background: var(--head-hatch); }
+/* the parts of the new case pop-up and the follow-up form: the heading (with its "?") at the very top of its card */
+.qcard > .qsection:first-child, .qcard > .qsection-wrap:first-child {
+  margin: -16px -16px 14px; padding: 12px 16px 10px; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  background: var(--head-hatch);
+}
+/* the new case pop-up: the procedure's name as the heading of the card with the hospital and the date (.new-head in
+   app.js), the title's size and colour, on the cross-hatch, with the line under it */
+.new-head { margin-bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.new-head > h3 {
+  margin: 0; padding: 14px 16px 12px; font-size: 24px; font-weight: 600; color: var(--name);
+  font-optical-sizing: none; font-variation-settings: "opsz" 18;
+  background: var(--head-hatch); border-bottom: 1px solid var(--line); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+.on-bg .new-head > .facts { margin: 0; background: none; border: 0; border-radius: 0 0 var(--radius) var(--radius); }
+/* every pop-up's title (a procedure's name, a candidate, "All operations", "Your data" ...) semibold like the headings
+   of the parts, at the size it had (24 px, or 21 px at the top of a split pop-up; 475 before; 22 px was tried) */
+.sheet-head h3, .sheet > h3:first-of-type:not(.day-head):not(.card-head), .sheet-body > h3:first-of-type:not(.day-head):not(.card-head) { font-weight: 600; }
 
 /* ---- Fields to type in (since 0.17.8) ---------------------------------------------------------------------------
    The same family as the buttons (the same outline thickness, --outline, and the same corners, --radius), and blue

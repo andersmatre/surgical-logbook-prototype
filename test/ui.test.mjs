@@ -187,7 +187,7 @@ test('login, first password, logging, sync, logout, login on a new tablet', asyn
   await click(byText('.sheet .btn', 'Close'));
   assert.equal($('#overlay.open'), null);
   assert.equal($('.log-more').previousElementSibling, dels.closest('.card.headed'), 'the button for every other operation is at the bottom, under the deliveries');
-  assert.equal($('.log-more').textContent, 'Not in the list? Click here to find another operation');
+  assert.equal($('.log-more').textContent, 'Not in the list? Tap here to find another operation');
   assert.equal($('.log-more'), $('.main section').lastElementChild);
 
   // ---- "Not in the list? Find another operation" lists every operation by group

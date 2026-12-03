@@ -384,7 +384,7 @@ function logTab() {
     // no heading: the open tab at the top (New case) is the page's name
     headedCard('Operations', list(LOG_OPERATIONS)),
     headedCard('Deliveries', list(LOG_DELIVERIES)),
-    h('button', { class: 'btn ghost wide log-more go', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Click here to find another operation'));
+    h('button', { class: 'btn ghost wide log-more go', type: 'button', onclick: openMoreProcedures }, 'Not in the list? Tap here to find another operation'));
 }
 
 // The kinds under a heading (Hernia, Laparotomy, Amputation), looking like a part of the New case tab: the pop-up is the
@@ -609,10 +609,13 @@ function openEntrySheet(proc, { over = false } = {}) {
   }
 
   openSheet([
-    h('h3', {}, proc.name),
-    h('div', { class: 'facts' },
-      h('div', { class: 'fact' }, h('span', { class: 'fact-text' }, h('span', {}, 'Hospital'), hospLabel), hosp.button, hosp.panel),
-      h('div', { class: 'fact' }, h('span', { class: 'fact-text' }, h('span', {}, 'Date'), dateLabel), changeBtn, dateInput)),
+    // TRY-OUT (0.20.41): the procedure's name is the heading of a white card (on the cross-hatch, like every heading of
+    // a part, .new-head in style.css) that holds the hospital and the date; before, the name stood above that card
+    h('section', { class: 'new-head' },
+      h('h3', {}, proc.name),
+      h('div', { class: 'facts' },
+        h('div', { class: 'fact' }, h('span', { class: 'fact-text' }, h('span', {}, 'Hospital'), hospLabel), hosp.button, hosp.panel),
+        h('div', { class: 'fact' }, h('span', { class: 'fact-text' }, h('span', {}, 'Date'), dateLabel), changeBtn, dateInput))),
     h('section', { class: 'qcard', role: 'group', 'aria-label': 'Your role' }, h('h4', { class: 'qsection' }, 'Your role'), roleGroup),
     form.el,
     h('div', { class: 'sheet-foot' },
