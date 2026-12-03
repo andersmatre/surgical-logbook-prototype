@@ -145,9 +145,14 @@ h1, h2, h3, h4, strong, b { font-weight: 600; }
    dragged and springs back, like the long ones; without it a phone treats the page as fixed and the app feels
    frozen. With a mouse it is left out, so a short page does not scroll 1 px with the wheel. */
 .shell { position: fixed; inset: 0; display: flex; flex-direction: column; }
-/* as wide as the page's content under it (928 px at most, 16 px from the screen's edges on a phone or tablet), so a
-   little of the grey shows on each side of it (since 0.20.35; the full 960 px before) */
-.top-bar { flex: none; z-index: 10; width: calc(100% - 32px); max-width: 928px; margin: 0 auto; }
+/* On a wide screen a little wider than the page's content under it (960 px at most, 8 px from the screen's edges), so
+   it reads as a header, with round bottom corners. On a phone or a tablet held upright it fills the whole width,
+   square, with no line down its sides (since 0.20.37; as wide as the content, also on a phone, in 0.20.35-36) */
+.top-bar { flex: none; z-index: 10; width: calc(100% - 16px); max-width: 960px; margin: 0 auto; }
+@media (max-width: 600px), (orientation: portrait) and (max-width: 1100px) {
+  .top-bar { width: 100%; max-width: none; }
+  .top-bar > .nav { border-left: 0; border-right: 0; border-radius: 0; }
+}
 /* scrollbar-gutter: the room for a scrollbar (on a PC with a mouse) is always kept, on both sides so the page stays
    in the middle under the header. Otherwise the page jumps sideways when it gets long enough for a scrollbar, for
    example when the hospital menu opens. Phones and tablets have scrollbars that take no room, so nothing changes there. */
@@ -163,6 +168,15 @@ html:has(.shell), html:has(.shell) body { overscroll-behavior: none; } /* the wi
 .nav { position: relative; display: flex; background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
 .tab { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 6px 4px; border: 0; background: none; font-weight: 500; color: var(--muted); position: relative; }
 .tab.on { font-weight: 600; color: var(--main-dark); background: var(--main-light); }
+/* A long tab name with a short one (data-short: "Manage users" / "Manage", "Download data" / "Download") shows the
+   short one when its tab is too narrow for the long one on one line; on a very narrow phone the words get a little
+   smaller, so even the short ones stay on one line (since 0.20.37). The tab's own width decides (container query). */
+.nav > .tab { container-type: inline-size; }
+@container (max-width: 136px) {
+  .tab-word[data-short] > .tab-long { display: none; }
+  .tab-word[data-short]::before { content: attr(data-short); }
+}
+@container (max-width: 90px) { .tab-word { font-size: 16px; } }
 /* The blue line of the open tab sits right under its word (.tab-word), the same at the top of the app and in every
    other row of tabs (since 0.20.33; before, it ran along the whole bottom of the tab). Every word has the room for it,
    so the words stay level whether their tab is open or not. */
@@ -366,12 +380,12 @@ input[type=radio], input[type=checkbox] { width: 26px; height: 26px; accent-colo
 .entry.tap.has-box { padding-left: 0; }
 .pick { align-self: stretch; display: flex; align-items: center; padding: 0 4px 0 14px; cursor: pointer; }
 /* The bar at the bottom of the screen (appShell in ui.js: To sign on a supervisor's student page, an administrator's
-   Download data): white with a thin line on top, as wide as the bar at the top (.top-bar: at most 960 px, in the
-   middle); the page scrolls above it. Inside, 16 px on each side, like the header, so on a wide screen the buttons line
+   Download data): white with a thin line on top, as wide as the page's content (928 px at most, in the middle; the
+   bar at the top is a little wider, or the whole width on a phone); the page scrolls above it. Inside, 16 px on each side, like the header, so on a wide screen the buttons line
    up with the page under the header. */
 /* round top corners like a card's, with the thin line down its sides too, like the tabs at the top have at the bottom (since
    0.20.33). The buttons sit 16 px in from every edge, more than the corners' 14 px, so a corner never cuts into them. */
-.bottom-bar { flex: none; width: calc(100% - 32px); max-width: 928px; margin: 0 auto; /* as wide as the page's content and the top bar (since 0.20.35) */ background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+.bottom-bar { flex: none; width: calc(100% - 32px); max-width: 928px; margin: 0 auto; /* as wide as the page's content (since 0.20.35) */ background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .bottom-bar-in { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
 .sign-bar { display: flex; gap: 10px; }
 .shell:has(> .bottom-bar) > .main > .page { padding-bottom: 16px; } /* the card of cases: as far from the bar as from the page's sides */

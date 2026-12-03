@@ -411,8 +411,11 @@ export function segSwitch(label, tabs, current, onPick) {
 }
 
 // A tab's word, with its blue line right under it when the tab is open (.tab-word in style.css): every row of tabs,
-// and the tabs at the top of the app.
-export const tabWord = (text) => h('span', { class: 'tab-word' }, text);
+// and the tabs at the top of the app. With a short name (short), a narrow tab at the top shows that instead, so the
+// name stays on one line (style.css; the long name stays the text, the short one is only drawn).
+export const tabWord = (text, short) => short
+  ? h('span', { class: 'tab-word', 'data-short': short }, h('span', { class: 'tab-long' }, text))
+  : h('span', { class: 'tab-word' }, text);
 
 // Where a tab's blue line is: under its word, inside its row of tabs (.ctabs, which is positioned and is where the
 // offsets lead). Offsets, not the box on the screen, so a pop-up that is still growing in does not throw it off.

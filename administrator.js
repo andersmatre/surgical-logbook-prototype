@@ -83,9 +83,10 @@ function header() {
 
 function nav() {
   // Manage users holds the list of every account and, behind its "Add users" button, the page to add users
-  const tabs = [['overview', 'Overview'], ['users', 'Manage users'], ['download', 'Download data'], ['more', 'More']];
-  return h('nav', { class: 'nav' }, tabs.map(([id, label]) =>
-    h('button', { class: 'tab' + (ad.tab === id ? ' on' : ''), onclick: () => goTab(id) }, tabWord(label))));
+  // the short names are shown when the tabs are too narrow for the long ones on one line (a phone)
+  const tabs = [['overview', 'Overview'], ['users', 'Manage users', 'Manage'], ['download', 'Download data', 'Download'], ['more', 'More']];
+  return h('nav', { class: 'nav' }, tabs.map(([id, label, short]) =>
+    h('button', { class: 'tab' + (ad.tab === id ? ' on' : ''), onclick: () => goTab(id) }, tabWord(label, short))));
 }
 
 // There is no Refresh button: Overview, Manage users and More (recent changes, last backup) are fetched again each
