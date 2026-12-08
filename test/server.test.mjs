@@ -1102,6 +1102,7 @@ test('CSV exports: counts per candidate, per hospital and every entry; safe for 
     assert.equal((await raw(t, supToken, 'export', { kind: 'entries' })).status, 403);
     const stats = (await adm(t, admin, 'stats')).body;
     assert.deepEqual(stats.hospitals.map((h) => [h.hospital, h.entries, h.performed, h.students]), [['Masanga Hospital', 3, 2, 2], ['Bo Government Hospital', 1, 0, 1]]); // the old assisted appendectomy too
+    assert.deepEqual(stats.hospitals.map((h) => [h.observing, h.assisting, h.supervised, h.independent]), [[0, 1, 1, 1], [1, 0, 0, 0]], 'every role per hospital (since 0.20.42)');
     const log = (await adm(t, admin, 'audit')).body.log.map((e) => `${e.action}:${e.detail}`).join();
     assert.match(log, /export:entries,/);
     assert.match(log, /export:entries \(anonymous\)/, 'the log says when a file was anonymous');

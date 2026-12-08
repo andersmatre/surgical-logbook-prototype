@@ -1,7 +1,7 @@
 // config.js — content, not logic: procedures, roles, questions, hospitals and the privacy notice.
 // (Targets are set per student by a supervisor in the app; accounts are made by an administrator in the app.)
 
-export const APP_VERSION = '0.20.41';
+export const APP_VERSION = '0.20.42';
 
 // Where the logbook server lives. '' = the same address the app was loaded from
 // (when the server also serves the app). If the app is hosted elsewhere, for example
@@ -348,8 +348,9 @@ const FOLLOWUP_BIRTH_OPERATION = [
 
 // Hospitals from CapaCare's logbook (Logbook_softcopy_2021.xlsx, "Hospital name"), sorted by name, obvious
 // spelling mistakes corrected, and checked by CapaCare in 2026-12 (13 removed; "PCM Hospital" is "PCMH", and
-// "Wilberforce Military Hospital" is "34 Military Hospital"). The name is stored in every entry: if one is renamed or
-// removed, old entries keep the old name (the server takes any name).
+// "Wilberforce Military Hospital" is "34 Military Hospital"; in 0.20.42 "Serabu Eye Clinic" removed and "UMC Rotifunk,
+// Moyamba" and "Jojoima CHC, Kailahun" added). The name is stored in every entry: if one is renamed or removed, old
+// entries keep the old name (the server takes any name).
 export const HOSPITALS = [
   '34 Military Hospital',
   'Aberdeen Women\'s Centre',
@@ -366,6 +367,7 @@ export const HOSPITALS = [
   'Dr. Yillah Hospital',
   'Emergency Hospital, Freetown',
   'Holy Spirit Hospital, Makeni',
+  'Jojoima CHC, Kailahun',
   'Kabala Government Hospital',
   'Kailahun Government Hospital',
   'Kamakwie Wesleyan Hospital',
@@ -391,10 +393,10 @@ export const HOSPITALS = [
   'Rokopur Hospital',
   'Rokupa Government Hospital',
   'Serabu Catholic Hospital',
-  'Serabu Eye Clinic',
   'St. John of God Catholic Hospital, Lunsar',
   'UMC Kissy',
   'UMC Matru Hospital',
+  'UMC Rotifunk, Moyamba',
   'Waterloo Adventist Hospital',
   'Waterloo CHC',
   'Waterloo Street Clinic (T. B. Kamara)',

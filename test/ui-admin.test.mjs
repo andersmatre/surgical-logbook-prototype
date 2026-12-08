@@ -149,7 +149,7 @@ test('an administrator gets an overview, adds users, manages accounts and sees e
   await click(byText('.ctab', 'Hospitals'));
   assert.equal($('.search').value, 'masanga');
   assert.deepEqual($$('.ptile').map((t) => [t.querySelector('strong').textContent, t.querySelector('.ptile-total').textContent, t.querySelector('.proc-count').textContent]),
-    [['Masanga Hospital', '3 cases', 'Supervised 3 · Independent 0 · 2 candidates3 cases']]);
+    [['Masanga Hospital', '3 cases', 'Observed 0 · Assisted 0 · Supervised 3 · Independent 0 · 2 candidates3 cases']], 'every role, like Procedures (since 0.20.42)');
   assert.equal(byText('.ptile', 'Masanga Hospital').tagName, 'DIV', 'a hospital is not a button: its graph is on the Graphs page');
   clean();
 

@@ -857,6 +857,20 @@ h4 { font-size: 17px; margin: 16px 0 6px; }
   margin: -16px -16px 14px; padding: 12px 16px 10px; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
   background: var(--head-hatch);
 }
+/* the parts of a logged case (Mother, Baby, Operation; the follow-up history), Graphs' "What to show" and the parts
+   inside "Advanced" (Data on this device, About) on the cross-hatch too (0.20.42) */
+.case-part > h4:first-child {
+  margin: -10px -16px 2px; padding: 12px 16px 10px; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  background: var(--head-hatch);
+}
+.card.graph-setup > .graph-setup-head { /* .card.graph-setup: before the older rules further down */
+  margin: -16px -16px 0; padding: 12px 16px 10px; min-height: 0; border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; background: var(--head-hatch);
+}
+/* the same height as every heading: "Reset" (44 px to tap) reaches 8 px over the padding above and below */
+.card.graph-setup > .graph-setup-head > .reset { margin: -8px 0; }
+.card.graph-setup .facts.plain .fact:first-child { border-top: 0; } /* the heading has the line now */
+.advanced h3 { margin: 24px -16px 4px; padding: 12px 16px 10px; border-top: 1px solid var(--line); background: var(--head-hatch); }
 /* the new case pop-up: the procedure's name as the heading of the card with the hospital and the date (.new-head in
    app.js), the title's size and colour, on the cross-hatch, with the line under it */
 .new-head { margin-bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }

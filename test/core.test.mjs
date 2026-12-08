@@ -360,7 +360,8 @@ test('the procedure list: ids are valid and unique, every group and Log-tab butt
   assert.ok(cfg.HOSPITALS.includes('Masanga Hospital') && cfg.HOSPITALS.includes('Bo Government Hospital'), 'names already stored on tablets are still in the list');
   assert.ok(cfg.HOSPITALS.includes('34 Military Hospital') && cfg.HOSPITALS.includes('PCMH, Freetown'), 'renamed by CapaCare');
   for (const gone of ['Dr. Boima', 'Lunsar Eye Hospital', 'Wilberforce Military Hospital', 'PCM Hospital, Freetown']) assert.ok(!cfg.HOSPITALS.includes(gone), `${gone} is not offered`);
-  assert.ok(cfg.HOSPITALS.includes('Serabu Eye Clinic'), 'only what CapaCare asked to remove is gone');
+  assert.ok(!cfg.HOSPITALS.includes('Serabu Eye Clinic') && cfg.HOSPITALS.includes('Serabu Catholic Hospital'), 'Serabu Eye Clinic removed (0.20.42), not the hospital');
+  assert.ok(cfg.HOSPITALS.includes('UMC Rotifunk, Moyamba') && cfg.HOSPITALS.includes('Jojoima CHC, Kailahun'), 'added in 0.20.42');
   assert.equal(cfg.HOSPITALS.at(-1), 'Other');
 });
 

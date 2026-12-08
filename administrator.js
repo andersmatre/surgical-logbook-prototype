@@ -191,7 +191,8 @@ function overviewView() {
       ? searchable({
         key: 'hospQuery', placeholder: 'Search hospital', items: s.hospitals,
         matches: (x, q) => x.hospital.toLowerCase().includes(lower(q)),
-        item: (x) => procTile(x.hospital, '', lineWithTotal(`Supervised ${x.supervised || 0} · Independent ${x.independent || 0} · ${people(x.students)}`, cases(x.entries))),
+        // every role, like Procedures (since 0.20.42; Supervised and Independent only before)
+        item: (x) => procTile(x.hospital, '', lineWithTotal(`Observed ${x.observing || 0} · Assisted ${x.assisting || 0} · Supervised ${x.supervised || 0} · Independent ${x.independent || 0} · ${people(x.students)}`, cases(x.entries))),
         // one card with the country as its heading: every hospital in the list is in Sierra Leone (config.js HOSPITALS)
         sections: [['Sierra Leone', () => true]],
         noMatch: 'No hospital matches.',

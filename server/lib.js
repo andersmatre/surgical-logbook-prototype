@@ -362,10 +362,11 @@ export function adminStats(db) {
   let signed = 0;
   for (const e of entries) {
     const hn = e.hospital || '(not recorded)';
-    const hs = byHospital.get(hn) || { hospital: hn, entries: 0, performed: 0, supervised: 0, independent: 0, students: new Set() };
+    const hs = byHospital.get(hn) || { hospital: hn, entries: 0, performed: 0, observing: 0, assisting: 0, supervised: 0, independent: 0, students: new Set() };
     hs.entries += 1;
     addToCube(e, hn);
-    if (performedRole(e.role)) { hs.performed += 1; hs[e.role] += 1; } // supervised and independent apart since 0.20.26
+    if (hs[e.role] !== undefined) hs[e.role] += 1; // every role apart: supervised and independent since 0.20.26, observing and assisting since 0.20.42
+    if (performedRole(e.role)) hs.performed += 1;
     hs.students.add(e.student);
     byHospital.set(hn, hs);
 
